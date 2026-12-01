@@ -25,23 +25,19 @@ pub enum Type {
 }
 
 impl FromStr for Type {
-
     type Err = ();
 
     fn from_str(str: &str) -> Result<Type, Self::Err> {
         match str.to_string().to_lowercase().trim() {
             "status" => Ok(Type::STATUS),
-            "alert"  => Ok(Type::ALERT),
-            _        => Err(()),
+            "alert" => Ok(Type::ALERT),
+            _ => Err(()),
         }
     }
-
 }
 
 impl Display for Type {
-
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-
         match self {
             Type::ALERT => write!(f, "alert"),
             Type::STATUS => write!(f, "status"),
@@ -49,60 +45,50 @@ impl Display for Type {
     }
 }
 
-#[derive(Clone,Copy,Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Period {
-    value : i64,
+    value: i64,
 }
 
 impl Period {
     pub(super) fn from_millis(ms: i64) -> Self {
-        Self { value : ms}
+        Self { value: ms }
     }
-
 
     pub(super) fn from_secs(s: i64) -> Self {
-        Self { value : s*1000}
+        Self { value: s * 1000 }
     }
-
 
     pub(super) fn from_mins(m: i64) -> Self {
-        Self { value : m*1000*60}
+        Self {
+            value: m * 1000 * 60,
+        }
     }
-
 
     pub(super) fn from_hrs(h: i64) -> Self {
-        Self { value : h*1000*60*60}
+        Self {
+            value: h * 1000 * 60 * 60,
+        }
     }
-
 
     pub(super) fn from_type_value(increment: &String, val: i64) -> Self {
         match increment.to_lowercase().trim() {
             "milliseconds" => Period::from_millis(val),
             "seconds" => Period::from_secs(val),
             "minutes" => Period::from_mins(val), // Convert minutes to seconds
-            "hours" => Period::from_hrs(val), // Convert hours to seconds
+            "hours" => Period::from_hrs(val),    // Convert hours to seconds
             _ => Period::from_secs(0),
         }
     }
 
-
     pub(super) fn get(&self) -> i64 {
         self.value
     }
-
-    pub(super) fn set<T>(&mut self, val: T) -> () 
-    where i64: From<T>
-    {
-        self.value = val.into();
-    }
-
 }
 
 impl From<i64> for Period {
     fn from(value: i64) -> Self {
-        Self {
-            value: value
-        }
+        Self { value: value }
     }
 }
 
@@ -118,5 +104,3 @@ impl Display for Period {
         write!(f, "{}", self.value)
     }
 }
-
-
