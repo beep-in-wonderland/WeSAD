@@ -16,7 +16,8 @@ impl Client {
         match Client::validate_wesad_listener(&endpoint) {
             Ok(_) => Ok(Client { endpoint }),
             Err(_) => Err(errors::Error::ClientErr(format!(
-                "Could not validate WeSAD listener at http://{}:{}. Please ensure the service is running and the port is reachable.",
+                "Could not validate WeSAD listener at http://{}:{}. \
+                Please ensure the service is running and the port is reachable.",
                 DEFAULT_ADDR, DEFAULT_PORT
             ))),
         }
@@ -31,7 +32,8 @@ impl Client {
                 endpoint: endpoint.to_string().clone(),
             }),
             Err(_) => Err(errors::Error::ClientErr(format!(
-                "Could not validate WeSAD listener at http://{}:{}. Please ensure the service is running and the port is reachable.",
+                "Could not validate WeSAD listener at http://{}:{}. \
+                Please ensure the service is running and the port is reachable.",
                 DEFAULT_ADDR, DEFAULT_PORT
             ))),
         }
