@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::fmt::Write;
 
 use super::*;
 
@@ -101,7 +101,8 @@ async fn build_listener(service: &Service) -> Result<(), errors::Error> {
         .with_state(service.clone())
         // GET paths
         //              /health - Simple health check
-        .route("/health", get(get_health));
+        .route("/health", get(get_health))
+        .with_state(service.clone());
 
     let listener = tokio::net::TcpListener::bind(target_ip).await?;
     axum::serve(listener, app).await?;
@@ -128,7 +129,7 @@ async fn post_status(
         return StatusCode::NOT_ACCEPTABLE;
     }
 
-    let guard = session.lock().unwrap();
+    let guard = database::Session::wait_lock(&session);
 
     for pl in &payload.content {
         if let Err(e) =
@@ -160,8 +161,14 @@ async fn post_reload(State(service): State<service::Service>) -> StatusCode {
     StatusCode::OK
 }
 
-async fn get_health() -> StatusCode {
-    info!("Health check received");
+async fn get_health(State(service): State<service::Service>) -> StatusCode {
+    let mut buf = String::new();
+    buf.write_str("Health check received - ").unwrap();
+
+    let guard = database::Session::wait_lock(&service.session);
+    buf.write_str("Mutex OK.").unwrap();
+    info!("{buf}");
+
     StatusCode::OK
 }
 
@@ -173,7 +180,7 @@ async fn post_alert(
         "POST alert received to HTTP listener for webhook: {}",
         &payload.webhook
     );
-    let hello = service.session.lock();
+    let _angry_poisoner = service.session.lock();
     todo!();
 
     StatusCode::OK
