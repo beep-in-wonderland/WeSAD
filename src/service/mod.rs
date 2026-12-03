@@ -282,4 +282,16 @@ impl Service {
         debug!("Finished webhook parse");
         Ok(())
     }
+
+    pub(crate) fn wait_lock(&self) -> MutexGuard<database::Session> {
+        loop {
+            if let Ok(guard) = self.session.lock() {
+                break guard; // Break the loop and return the MutexGuard
+            } else {
+                // Otherwise, main thread checks for mutex poison every second
+                debug!("Mutex lock is blocked by poison. Waiting for cleanup...");
+                thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
+    }
 }

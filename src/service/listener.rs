@@ -92,7 +92,7 @@ async fn build_listener(service: &Service) -> Result<(), errors::Error> {
         // POST paths
         //              /status - Tag updates
         .route("/status", post(post_status))
-        .with_state(guard.clone())
+        .with_state(service.clone())
         //              /reload - Reload `webhooks.d` configs
         .route("/reload", post(post_reload))
         .with_state(service.clone())
@@ -113,7 +113,7 @@ async fn build_listener(service: &Service) -> Result<(), errors::Error> {
 // --------------------------------- Endpoint functions
 
 async fn post_status(
-    State(session): State<Arc<Mutex<database::Session>>>,
+    State(service): State<service::Service>,
     Json(payload): Json<StatusUpdate>,
 ) -> StatusCode {
     info!(
@@ -129,7 +129,7 @@ async fn post_status(
         return StatusCode::NOT_ACCEPTABLE;
     }
 
-    let guard = database::Session::wait_lock(&session);
+    let guard = service.wait_lock();
 
     for pl in &payload.content {
         if let Err(e) =
@@ -165,7 +165,7 @@ async fn get_health(State(service): State<service::Service>) -> StatusCode {
     let mut buf = String::new();
     buf.write_str("Health check received - ").unwrap();
 
-    let guard = database::Session::wait_lock(&service.session);
+    let guard = service.wait_lock();
     buf.write_str("Mutex OK.").unwrap();
     info!("{buf}");
 
@@ -180,7 +180,7 @@ async fn post_alert(
         "POST alert received to HTTP listener for webhook: {}",
         &payload.webhook
     );
-    let _angry_poisoner = service.session.lock();
+    let _angry_poisoner = service.wait_lock();
     todo!();
 
     StatusCode::OK

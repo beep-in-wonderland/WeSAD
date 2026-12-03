@@ -61,16 +61,4 @@ impl Session {
             schema::init_db_from_fresh(db_path)
         }
     }
-
-    pub(crate) fn wait_lock<'a>(mutex: &'a Mutex<Self>) -> MutexGuard<'a, Self> {
-        loop {
-            if let Ok(guard) = mutex.lock() {
-                break guard; // Break the loop and return the MutexGuard
-            } else {
-                // Otherwise, main thread checks for mutex poison every second
-                debug!("Mutex lock is blocked by poison. Waiting for cleanup...");
-                thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-    }
 }
