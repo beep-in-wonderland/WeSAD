@@ -6,7 +6,7 @@ pub struct Status {
     pub name: String,
     pub url: String,
     pub path: String,
-    pub webhook_type: webhook::Type,
+    pub webhook_type: webhook::WebhookType,
     pub period: webhook::Period,
     pub last: i64,
     pub msg_id: Option<String>,
@@ -19,28 +19,28 @@ impl Status {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub enum Type {
+pub enum WebhookType {
     STATUS,
     ALERT,
 }
 
-impl FromStr for Type {
+impl FromStr for WebhookType {
     type Err = ();
 
-    fn from_str(str: &str) -> Result<Type, Self::Err> {
+    fn from_str(str: &str) -> Result<WebhookType, Self::Err> {
         match str.to_string().to_lowercase().trim() {
-            "status" => Ok(Type::STATUS),
-            "alert" => Ok(Type::ALERT),
+            "status" => Ok(WebhookType::STATUS),
+            "alert" => Ok(WebhookType::ALERT),
             _ => Err(()),
         }
     }
 }
 
-impl Display for Type {
+impl Display for WebhookType {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Type::ALERT => write!(f, "alert"),
-            Type::STATUS => write!(f, "status"),
+            WebhookType::ALERT => write!(f, "alert"),
+            WebhookType::STATUS => write!(f, "status"),
         }
     }
 }

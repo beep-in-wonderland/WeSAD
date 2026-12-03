@@ -29,7 +29,7 @@ pub(super) const REGEX_TAGS: &str = "(\\$\\$(?<flag>[\\w]+)\\$\\$)";
 pub(super) struct WebhookConfigContents {
     pub(super) name: String,
     pub(super) url: String,
-    pub(super) webhook_type: webhook::Type,
+    pub(super) webhook_type: webhook::WebhookType,
     pub(super) interval: String,
     pub(super) period: i64,
     pub(super) msg_id: Option<String>,
@@ -235,7 +235,7 @@ pub(super) fn read_webhook_config(
     Ok(WebhookConfigContents {
         name: name.clone(),
         url: conf_json["url"].to_string(),
-        webhook_type: webhook::Type::from_str(conf_json["type"].as_str().unwrap()).unwrap(),
+        webhook_type: webhook::WebhookType::from_str(conf_json["type"].as_str().unwrap()).unwrap(),
         interval: conf_json["interval"].to_string(),
         period: conf_json["period"].as_i64().unwrap(),
         msg_id,
