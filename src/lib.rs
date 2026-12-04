@@ -1,6 +1,5 @@
 // standard library imports
 use std::collections::HashMap;
-use std::env::current_dir;
 use std::fmt::Display;
 use std::fs::{File, exists, read_dir};
 use std::io::{Read, Write};

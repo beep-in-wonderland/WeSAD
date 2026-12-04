@@ -38,24 +38,11 @@ fn update_loop(service: service::Service) -> Result<(), errors::Error> {
         debug!("Starting updater loop iteration");
 
         let guard = &service.session;
-        let session = guard
-            .lock()
-            .expect("Mutex poisoned in updater update_loop. Exiting thread.");
-        let webhooks = database::read::webhook_statuses(&session)
+        let webhooks = database::read::webhook_statuses(&service.wait_lock())
             .expect("Fatal: The database cannot be read.");
 
         now_millis = chrono::Utc::now().timestamp_millis();
         sleep_target_timestamp = 1 << 60; // A big number to start with
-
-        // Debug line for timestamping, remove when finished
-        // let _ = write::update_webhook_tag(
-        //     &session,
-        //     &"wesad-status".to_string(),
-        //     &"timestamp".to_string(),
-        //     &now_millis.to_string());
-
-        // Release the mutex guard
-        drop(session);
 
         // TODO
         // The current below loop does not properly implement async, and each call to
@@ -106,40 +93,46 @@ fn process_webhook_update(
     rt: &tokio::runtime::Runtime,
     now_millis: &i64,
     guard: &Arc<Mutex<Session>>,
-    webhook: &webhook::Status,
+    webhook: &webhook::StatusDescriptor,
 ) -> Result<i64, errors::Error> {
     let next_millis: i64;
-    if webhook.should_update(&now_millis) {
-        let msg_id = rt
-            .block_on(http_send_webhook_update(&guard, &webhook))
-            // If the update fails, we should log it and skip this iteration.
-            .unwrap_or_else(|e| {
-                error!(
-                    "Webhook update for {} failed with error: {}",
-                    webhook.name, e
-                );
-                None
-            });
 
-        let session = guard
-            .lock()
-            .expect("Mutex poisoned in updater update_loop. Exiting thread.");
-        if msg_id.is_some() {
-            // If a new msg_id was returned, update it in the database
-            database::write::update_webhook_msg_id(&session, &webhook.name, &msg_id.unwrap())
-                .unwrap();
-        }
-
-        // Update the last execution of the webhook to the current timestamp in milliseconds
-        database::write::update_webhook_last(&session, &webhook.name, &now_millis.to_string())
-            .unwrap();
-
-        // Since we just executed, webhook.last is now stale. Use now_millis instead for finding next execution time
-        next_millis = webhook.period + *now_millis;
-    } else {
-        // If no update occurred, use the last execution from the webhook status
-        next_millis = webhook.period + webhook.last;
+    if webhook.last.is_none() {
+        unreachable!("{}", errors::WEBHOOK_LAST);
     }
+    
+    if webhook.should_update(&now_millis).not() {
+        // If no update occurred, use the last execution from the webhook status
+        return Ok(webhook.period + webhook.last.expect(errors::WEBHOOK_LAST));
+    }
+
+    
+    let msg_id = rt
+        .block_on(http_send_webhook_update(&guard, &webhook))
+        // If the update fails, we should log it and skip this iteration.
+        .unwrap_or_else(|e| {
+            error!(
+                "Webhook update for {} failed with error: {}",
+                webhook.name, e
+            );
+            None
+        });
+
+    let session = guard
+        .lock()
+        .expect("Mutex poisoned in updater update_loop. Exiting thread.");
+    if msg_id.is_some() {
+        // If a new msg_id was returned, update it in the database
+        database::write::update_webhook_msg_id(&session, &webhook.name, &msg_id.unwrap())
+            .unwrap();
+    }
+
+    // Update the last execution of the webhook to the current timestamp in milliseconds
+    database::write::update_webhook_last(&session, &webhook.name, &now_millis.to_string())
+        .unwrap();
+
+    // Since we just executed, webhook.last is now stale. Use now_millis instead for finding next execution time
+    next_millis = webhook.period + *now_millis;
 
     Ok(next_millis)
 }
@@ -150,7 +143,7 @@ fn process_webhook_update(
 /// a new webhook message via POST.
 async fn http_send_webhook_update(
     guard: &Arc<Mutex<Session>>,
-    status: &webhook::Status,
+    status: &webhook::StatusDescriptor,
 ) -> Result<Option<String>, errors::Error> {
     // Open the .json webhook template as a mutable string
     let mut content = io::open_as_string(&status.path, &status.name, ".json")?;
@@ -214,7 +207,7 @@ pub(super) fn do_tag_replacements(
 }
 
 pub(super) async fn http_post_new_webhook(
-    status: &webhook::Status,
+    status: &webhook::StatusDescriptor,
     content: &String,
 ) -> Result<String, errors::Error> {
     let uri = format!("{}?{}&{}", status.url, URI_FLAGS_COMPONENT, URI_FLAGS_WAIT);
@@ -243,7 +236,7 @@ pub(super) async fn http_post_new_webhook(
 }
 
 async fn http_patch_existing_webhook(
-    status: &webhook::Status,
+    status: &webhook::StatusDescriptor,
     content: &String,
 ) -> Result<(), errors::Error> {
     let msg_id = status
@@ -278,7 +271,7 @@ async fn http_patch_existing_webhook(
 }
 
 async fn http_check_webhook_message_exists(
-    status: &webhook::Status,
+    status: &webhook::StatusDescriptor,
 ) -> Result<bool, errors::Error> {
     let msg_id = status
         .msg_id

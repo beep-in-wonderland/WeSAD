@@ -82,7 +82,6 @@ fn listen_http(service: crate::service::Service) -> Result<(), errors::Error> {
 }
 
 async fn build_listener(service: &Service) -> Result<(), errors::Error> {
-    let guard = &service.session;
     let target_ip = format!(
         "{}:{}",
         &service.runtime_config.listener_addr, &service.runtime_config.listener_port
@@ -122,7 +121,7 @@ async fn post_status(
     );
 
     if let Ok(t) = webhook::WebhookType::from_str(&payload.update_type) {
-        if t != webhook::WebhookType::STATUS {
+        if t != webhook::WebhookType::Status {
             return StatusCode::NOT_ACCEPTABLE;
         }
     } else {
@@ -165,7 +164,7 @@ async fn get_health(State(service): State<service::Service>) -> StatusCode {
     let mut buf = String::new();
     buf.write_str("Health check received - ").unwrap();
 
-    let guard = service.wait_lock();
+    let _guard = service.wait_lock();
     buf.write_str("Mutex OK.").unwrap();
     info!("{buf}");
 

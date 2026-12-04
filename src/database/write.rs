@@ -2,9 +2,48 @@ use crate::webhook;
 
 use super::*;
 
+impl webhook::WritableDescriptor for webhook::StatusDescriptor {
+    fn write_to_webhooks_table(&self, session: &super::Session)
+        -> Result<(), errors::Error>
+    {
+        match read::webhook_by_name(&session, &self.name) {
+            Some(_) => init_update_status_webhook(&session.connection, &self),
+            None => init_add_status_webhook(&session.connection, &self)
+        }
+    }
+}
+
+impl webhook::WritableDescriptorTags for webhook::StatusDescriptor {
+    fn write_to_tags_table(&self, tags: &Vec<String>, session: &super::Session)
+    -> Result<(), errors::Error>
+    {
+        for tag in tags {
+            // If the tag is already in the db table, update it. Otherwise, add it.
+            if let Some(tag) = read::tag_by_name(&session, &self.name, &tag) {
+                init_update_webhook_tag(&session.connection, &self.name, &tag)?;
+            } else {
+                init_add_webhook_tag(&session.connection, &self.name, &tag)?;
+            }
+        }
+        
+        Ok(())
+    }
+}
+
+impl webhook::WritableDescriptor for webhook::AlertDescriptor {
+    fn write_to_webhooks_table(&self, session: &super::Session)
+        -> Result<(), errors::Error>
+    {
+        match read::webhook_by_name(&session, &self.name) {
+            Some(_) => init_update_alert_webhook(&session.connection, &self),
+            None => init_add_alert_webhook(&session.connection, &self)
+        }
+    }
+}
 
 /// Removes all records that are orphaned from the db
-pub fn drop_orphaned_values(session: &Session) -> Result<(), errors::Error> {
+pub(crate) fn drop_orphaned_values(session: &Session) 
+-> Result<(), errors::Error> {
 
     drop_orphaned_values_from_table(&session.connection, TAB_WEBHOOKS)?;
     drop_orphaned_values_from_table(&session.connection, TAB_TAGS)?;
@@ -12,38 +51,9 @@ pub fn drop_orphaned_values(session: &Session) -> Result<(), errors::Error> {
     Ok(())
 }
 
-
-/// Takes the provided webhook and either updates the existing record or inserts it into the db.
-pub fn init_webhook_parent(session: &Session, webhook: &webhook::Status) -> Result<(), errors::Error> {
-
-    let name = &webhook.name;
-
-    // If the webhook is already in the db table, update it. Otherwise, add it.
-    if read::webhook_by_name(&session, &name).is_some() {
-        init_update_webhook_parent(&session.connection, &webhook)
-    } else {
-        init_add_webhook_parent(&session.connection, &webhook)
-    }
-}
-
-
-/// Takes the provided tags Vector and either updates or inserts it into the db depending if it exists already.
-pub fn init_webhook_tags(session: &Session, name: &String, tags: &Vec<String>) -> Result<(), errors::Error> {
-    
-    for tag in tags {
-        // If the tag is already in the db table, update it. Otherwise, add it.
-        if read::tag_by_name(&session, name, &tag).is_some() {
-            init_update_webhook_tag(&session.connection, &name, &tag)?;
-        } else {
-            init_add_webhook_tag(&session.connection, &name, &tag)?;
-        }
-    }
-    Ok(())
-
-}
-
-
-pub fn update_webhook_tag(session: &Session, name: &String, tag: &String, value: &String) -> Result<(), errors::Error> {
+pub(crate) fn update_webhook_tag(
+    session: &Session, name: &String, tag: &String, value: &String
+) -> Result<(), errors::Error> {
 
     let query = format!("
             UPDATE 
@@ -69,7 +79,9 @@ pub fn update_webhook_tag(session: &Session, name: &String, tag: &String, value:
 }
 
 
-pub fn update_webhook_msg_id(session: &Session, name: &String, msg_id: &String) -> Result<(), errors::Error> {
+pub(crate) fn update_webhook_msg_id(
+    session: &Session, name: &String, msg_id: &String
+) -> Result<(), errors::Error> {
 
     let query = format!("
             UPDATE 
@@ -94,7 +106,9 @@ pub fn update_webhook_msg_id(session: &Session, name: &String, msg_id: &String) 
 }
 
 
-pub fn update_webhook_last(session: &Session, name: &String, last: &String) -> Result<(), errors::Error> {
+pub(crate) fn update_webhook_last(
+    session: &Session, name: &String, last: &String
+) -> Result<(), errors::Error> {
 
     let query = format!("
             UPDATE 
@@ -119,10 +133,12 @@ pub fn update_webhook_last(session: &Session, name: &String, last: &String) -> R
 }
 
 
-/// Called at initialization to set all the existing nodes in the db as `orphaned=true` by
-/// default. When the configs are read, any values that are still valid and required will
-/// have `orphaned=false` and remain in the tables.
-pub(super) fn set_all_orphaned(connection: &Connection, table: &str) -> Result<(), errors::Error> {
+/// Called at initialization to set all the existing nodes in the db as 
+/// `orphaned=true` by default. When the configs are read, any values that are 
+/// still valid and required will have `orphaned=false` and remain in the tables
+pub(super) fn set_all_orphaned(
+    connection: &Connection, table: &str
+) -> Result<(), errors::Error> {
 
     let query = format!("UPDATE {} SET orphaned=:val", table);
     let mut statement = connection.prepare(query)?;
@@ -135,8 +151,11 @@ pub(super) fn set_all_orphaned(connection: &Connection, table: &str) -> Result<(
 }
 
 
-/// Helpder function for drop_orphaned_values() that removes all orphaned values from a provided table.
-fn drop_orphaned_values_from_table(connection: &Connection, table: &str) -> Result<(), errors::Error>{
+/// Helper function for drop_orphaned_values() that removes all orphaned values
+/// from a provided table.
+fn drop_orphaned_values_from_table(
+    connection: &Connection, table: &str
+) -> Result<(), errors::Error>{
 
     let query = format!("DELETE FROM {} WHERE orphaned = 1", table);
     let mut statement = connection.prepare(query)?;
@@ -148,13 +167,26 @@ fn drop_orphaned_values_from_table(connection: &Connection, table: &str) -> Resu
 }
 
 
-/// Helper function for set_webhook_parent(). Inserts the webhook as a new entry in the table.
-fn init_add_webhook_parent(connection: &Connection, webhook: &webhook::Status) -> Result<(), errors::Error> {
+/// Helper function for set_webhook_parent(). Inserts the webhook as a new entry
+///  in the table.
+fn init_add_status_webhook(
+    connection: &Connection, webhook: &webhook::StatusDescriptor
+) -> Result<(), errors::Error> {
 
-    let query = format!("INSERT INTO 
-            {TAB_WEBHOOKS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_URL}, {COL_WEBHOOK_TYPE},
-            {COL_PATH}, {COL_PERIOD}, {COL_ORPHANED}, {COL_LAST}, {COL_MESSAGE_ID}) 
-            VALUES (:name, :url, :type, :path, :period, '0', 0, :msg_id)");
+    let query = format!("
+        INSERT INTO 
+            {TAB_WEBHOOKS} 
+        (
+            {COL_WEBHOOK_NAME}, 
+            {COL_WEBHOOK_URL}, 
+            {COL_WEBHOOK_TYPE},
+            {COL_PATH}, 
+            {COL_PERIOD}, 
+            {COL_ORPHANED}, 
+            {COL_LAST}, 
+            {COL_MESSAGE_ID}
+        ) 
+            VALUES (:name, :url, 'status', :path, :period, '0', 0, :msg_id)");
 
     let mut statement = connection.prepare(query).unwrap();
 
@@ -167,7 +199,6 @@ fn init_add_webhook_parent(connection: &Connection, webhook: &webhook::Status) -
     statement.bind::<&[(_, sqlite::Value)]>(&[
         (":name", webhook.name.clone().into()),
         (":url", webhook.url.clone().into()),
-        (":type", webhook.webhook_type.to_string().into()),
         (":path", webhook.path.to_string().into()),
         (":period", webhook.period.get().into()),
         (":msg_id", msg_id.as_str().into())
@@ -179,17 +210,20 @@ fn init_add_webhook_parent(connection: &Connection, webhook: &webhook::Status) -
 }
 
 
-/// Helper function for set_webhook_parent(). Updates the webhook instead of inserting a new entry.
-/// Specifically avoids updating `msg_id`, since presumably if the webhook already exists, it has
-/// already generated or consumed a message id.
-fn init_update_webhook_parent(connection: &Connection, webhook: &webhook::Status) -> Result<(), errors::Error> {
+/// Helper function for set_webhook_parent(). Updates the webhook instead of 
+/// inserting a new entry. Specifically avoids updating `msg_id`, since 
+/// presumably if the webhook already exists, it has already generated or 
+/// consumed a message id.
+fn init_update_status_webhook(
+    connection: &Connection, webhook: &webhook::StatusDescriptor
+) -> Result<(), errors::Error> {
 
     let query = format!("
             UPDATE 
                 {TAB_WEBHOOKS} 
             SET
                 {COL_WEBHOOK_URL}=:url, 
-                {COL_WEBHOOK_TYPE}=:type,
+                {COL_WEBHOOK_TYPE}='status',
                 {COL_PATH}=:path,
                 {COL_PERIOD}=:period, 
                 {COL_ORPHANED}='0'
@@ -202,7 +236,6 @@ fn init_update_webhook_parent(connection: &Connection, webhook: &webhook::Status
     statement.bind::<&[(_, sqlite::Value)]>(&[
         (":name", webhook.name.clone().into()),
         (":url", webhook.url.clone().into()),
-        (":type", webhook.webhook_type.to_string().into()),
         (":path", webhook.path.to_string().into()),
         (":period", webhook.period.get().into()),
     ])?;
@@ -213,8 +246,71 @@ fn init_update_webhook_parent(connection: &Connection, webhook: &webhook::Status
 }
 
 
-/// Helper function for set_webhook_tag(). Updates the tag instead of inserting a new entry.
-fn init_update_webhook_tag(connection: &Connection, name: &String, tag: &String) -> Result<(), errors::Error> {
+
+/// Helper function for set_webhook_parent(). Inserts the webhook as a new entry
+///  in the table.
+fn init_add_alert_webhook(
+    connection: &Connection, webhook: &webhook::AlertDescriptor
+) -> Result<(), errors::Error> {
+
+    let query = format!("INSERT INTO 
+            {TAB_WEBHOOKS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_URL}, {COL_WEBHOOK_TYPE},
+            {COL_PATH}, {COL_PERIOD}, {COL_ORPHANED}, {COL_LAST}, {COL_MESSAGE_ID}) 
+            VALUES (:name, :url, :type, :path, :period, '0', 0, :msg_id)");
+
+    let mut statement = connection.prepare(query).unwrap();
+
+    statement.bind::<&[(_, sqlite::Value)]>(&[
+        (":name", webhook.name.clone().into()),
+        (":url", webhook.url.clone().into()),
+        (":path", webhook.path.to_string().into()),
+    ])?;
+
+    statement.next()?;
+
+    Ok(())
+}
+
+
+/// Helper function for set_webhook_parent(). Updates the webhook instead of 
+/// inserting a new entry. Specifically avoids updating `msg_id`, since 
+/// presumably if the webhook already exists, it has already generated or 
+/// consumed a message id.
+fn init_update_alert_webhook(
+    connection: &Connection, webhook: &webhook::AlertDescriptor
+) -> Result<(), errors::Error> {
+
+    let query = format!("
+            UPDATE 
+                {TAB_WEBHOOKS} 
+            SET
+                {COL_WEBHOOK_URL}=:url, 
+                {COL_WEBHOOK_TYPE}=:type,
+                {COL_PATH}=:path,
+                {COL_ORPHANED}='0'
+            WHERE 
+                {COL_WEBHOOK_NAME} = :name;
+        ");
+
+    let mut statement = connection.prepare(query).unwrap();
+
+    statement.bind::<&[(_, sqlite::Value)]>(&[
+        (":name", webhook.name.clone().into()),
+        (":url", webhook.url.clone().into()),
+        (":path", webhook.path.to_string().into()),
+    ])?;
+
+    statement.next()?;
+
+    Ok(())
+}
+
+
+/// Helper function for set_webhook_tag(). Updates the tag instead of inserting 
+/// a new entry.
+fn init_update_webhook_tag(
+    connection: &Connection, name: &String, tag: &String
+) -> Result<(), errors::Error> {
     let query = format!("
             UPDATE 
                 {TAB_TAGS} 
@@ -238,8 +334,11 @@ fn init_update_webhook_tag(connection: &Connection, name: &String, tag: &String)
 }
 
 
-/// Helper function for set_webhook_tag(). Inserts the tag as a new entry in the table.
-fn init_add_webhook_tag(connection: &Connection, name: &String, tag: &String) -> Result<(), errors::Error> {
+/// Helper function for set_webhook_tag(). Inserts the tag as a new entry in the
+/// table.
+fn init_add_webhook_tag(
+    connection: &Connection, name: &String, tag: &String
+) -> Result<(), errors::Error> {
     let query = format!("INSERT INTO 
             {TAB_TAGS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_TAG}, {COL_WEBHOOK_TAG_VALUE}, {COL_ORPHANED}) 
             VALUES (:name, :tag, '*empty*' , '0')");

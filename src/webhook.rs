@@ -2,26 +2,50 @@ use super::*;
 use std::fmt;
 use std::ops::Add;
 
-pub struct Status {
+pub(crate) trait WritableDescriptor {
+    /// Writes the webhook into the database, updating in-place if it already
+    /// exists.
+    fn write_to_webhooks_table(&self, session: &database::Session)
+        -> Result<(), errors::Error>;
+}
+
+pub(crate) trait WritableDescriptorTags {
+    fn write_to_tags_table(
+        &self, tags: &Vec<String>, session: &database::Session
+    )-> Result<(), errors::Error>;
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub(crate) struct StatusDescriptor {
     pub name: String,
     pub url: String,
     pub path: String,
-    pub webhook_type: webhook::WebhookType,
     pub period: webhook::Period,
-    pub last: i64,
+    pub last: Option<i64>,
     pub msg_id: Option<String>,
 }
 
-impl Status {
+impl StatusDescriptor {
     pub fn should_update(&self, now: &i64) -> bool {
-        *now > (self.last + self.period.get())
+        if let Some(prior) = self.last {
+            *now > (prior + self.period.get())
+        } else {
+            false
+        }
     }
 }
 
 #[derive(Debug, PartialEq, Clone)]
+pub(crate) struct AlertDescriptor {
+    pub name: String,
+    pub url: String,
+    pub path: String,
+}
+
+#[derive(Debug, PartialEq, Clone)]
 pub enum WebhookType {
-    STATUS,
-    ALERT,
+    Status,
+    Alert,
 }
 
 impl FromStr for WebhookType {
@@ -29,8 +53,8 @@ impl FromStr for WebhookType {
 
     fn from_str(str: &str) -> Result<WebhookType, Self::Err> {
         match str.to_string().to_lowercase().trim() {
-            "status" => Ok(WebhookType::STATUS),
-            "alert" => Ok(WebhookType::ALERT),
+            "status" => Ok(WebhookType::Status),
+            "alert" => Ok(WebhookType::Alert),
             _ => Err(()),
         }
     }
@@ -39,8 +63,8 @@ impl FromStr for WebhookType {
 impl Display for WebhookType {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            WebhookType::ALERT => write!(f, "alert"),
-            WebhookType::STATUS => write!(f, "status"),
+            WebhookType::Alert => write!(f, "alert"),
+            WebhookType::Status => write!(f, "status"),
         }
     }
 }
@@ -102,5 +126,11 @@ impl Add<i64> for Period {
 impl Display for Period {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.value)
+    }
+}
+
+impl PartialEq for Period {
+    fn eq(&self, y: &Period) -> bool {
+        self.value == y.value
     }
 }

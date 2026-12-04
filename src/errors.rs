@@ -1,5 +1,10 @@
 use crate::thiserror;
 
+pub(crate) const WEBHOOK_LAST: &str = "'webhook.last' should always \
+    be initialized as 0 in the db. Webhook updates are supposed to \
+    leave the current value of 'last' untouched. There should \
+    never be a case where the parse for 'webhook.last' can fail.";
+
 /// Dear god forgive me for my sins. I will atone for this (fix it) some day (TODO)
 #[derive(thiserror::Error, Debug)]
 pub enum Error {

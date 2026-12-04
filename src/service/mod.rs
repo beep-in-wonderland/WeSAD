@@ -1,21 +1,15 @@
 use super::*;
 
-use crate::Not;
-use crate::PathBuf;
 use crate::database::Session;
 use crate::io;
-use crate::read_dir;
 use crate::thread;
 
-use crate::fancy_regex::Regex;
+use crate::chrono;
 use crate::json;
 use crate::logging::{debug, error, info, warn};
 use crate::webhook;
 use crate::{Arc, Mutex};
 use crate::{database, errors};
-
-use chrono;
-use fancy_regex::Captures;
 
 pub(super) mod listener;
 pub(super) mod updater;
@@ -56,10 +50,19 @@ pub struct Service {
 }
 
 impl Service {
+
+    pub fn get_paths(&self) -> &io::ProgramPaths {
+        &self.paths
+    }
+
+    pub(crate) fn get_runtime_config(&self) -> &io::RuntimeConfig {
+        &self.runtime_config
+    }
+    
     /// Initialization function of the daemon only requires that the paths be specified for this runtime.
-    pub fn new(is_dev_build: bool, log_level: &logging::Level) -> Result<Self, errors::Error> {
+    pub fn new(log_level: &logging::Level) -> Result<Self, errors::Error> {
         // TODO Rewrite this as a builder eventually with .with_dev_build() as a buildparam
-        let paths = io::ProgramPaths::build_paths(is_dev_build);
+        let paths = io::ProgramPaths::build_paths();
 
         // Initialize the logging system
         logging::init_logger(log_level, paths.get_log());
@@ -79,7 +82,9 @@ impl Service {
 
     pub fn run(&mut self) -> Result<(), errors::Error> {
         // Read configs and store data in db
-        if let Err(e) = self.parse_all_webhook_configs() {
+        if let Err(e) = io::webhooks_parse_all_configs(
+            &self
+        ) {
             error!(
                 "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
             );
@@ -98,7 +103,7 @@ impl Service {
     }
 
     pub fn reload_configs(&self) -> Result<(), errors::Error> {
-        if let Err(e) = self.parse_all_webhook_configs() {
+        if let Err(e) = self.parse_all_configs() {
             error!(
                 "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
             );
@@ -107,6 +112,22 @@ impl Service {
         Ok(())
     }
 
+    pub(crate) fn wait_lock<'a>(&'a self) -> MutexGuard<'a, database::Session> {
+        loop {
+            if let Ok(guard) = self.session.lock() {
+                break guard; // Break the loop and return the MutexGuard
+            } else {
+                // Otherwise, main thread checks for mutex poison every second
+                debug!("Mutex lock is blocked by poison. Waiting for cleanup...");
+                thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
+    }
+
+    fn parse_all_configs(&self) -> Result<(), errors::Error>{
+        io::webhooks_parse_all_configs(&self)
+    }
+    
     fn get_runtime_threads(
         &self,
     ) -> Result<
@@ -190,108 +211,5 @@ impl Service {
         self.session = Arc::new(Mutex::new(session));
 
         self.get_runtime_threads()
-    }
-
-    fn parse_all_webhook_configs(&self) -> Result<(), errors::Error> {
-        log::debug!("Starting webhook parse");
-
-        let webhooks_dir = &self.paths.get_etc().join(io::ETC_PATH_WEBHOOKS);
-        let webhooks = read_dir(webhooks_dir)?;
-        let mut webhook_path: PathBuf;
-
-        let regex_conf = Regex::new(io::REGEX_CONF)?;
-        let mut captures: Option<Captures<'_, String>>;
-        let mut path: String;
-        let mut name: String;
-
-        let mut webhook_config: io::WebhookConfigContents;
-        let mut webhook_tags: Vec<String>;
-
-        for webhook in webhooks {
-            webhook_path = webhook.unwrap().path();
-
-            let target_string = webhook_path.display().to_string();
-            captures = regex_conf.captures(&target_string)?;
-
-            // If the regex found a capture, it means it must have been a .conf file
-            if captures.is_none().not() {
-                log::debug!("Config file found: {}", target_string);
-
-                // Extract the 'path' & 'filename' groups from the regex capture
-                path = captures
-                    .as_ref()
-                    .unwrap()
-                    .get(1)
-                    .unwrap()
-                    .as_str()
-                    .to_string();
-                name = captures
-                    .as_ref()
-                    .unwrap()
-                    .get(2)
-                    .unwrap()
-                    .as_str()
-                    .to_string();
-
-                match io::read_webhook_config(&path, &name) {
-                    Ok(config) => webhook_config = config,
-                    Err(e) => {
-                        error!(
-                            "Failed to read webhook config {}/{}.conf. Skipping with error code {e}",
-                            &path, &name
-                        );
-                        continue;
-                    }
-                }
-
-                match io::read_webhook_json_tags(&path, &name) {
-                    Ok(tags) => webhook_tags = tags,
-                    Err(e) => {
-                        error!(
-                            "Failed to parse webhook tags from {}/{}.json. Skipping with error code {e}",
-                            &path, &name
-                        );
-                        continue;
-                    }
-                }
-
-                // Calculate the period, in seconds, based on `interval` and `period`
-                let period = webhook::Period::from_type_value(
-                    &webhook_config.interval,
-                    webhook_config.period,
-                );
-
-                log::debug!("Creating webhook status for {}", name);
-                let status = webhook::Status {
-                    name: webhook_config.name.clone(),
-                    url: webhook_config.url,
-                    path,
-                    webhook_type: webhook_config.webhook_type,
-                    period: period,
-                    last: 0,
-                    msg_id: webhook_config.msg_id,
-                };
-
-                let session = self.session.lock().expect("poisoned");
-
-                database::write::init_webhook_parent(&session, &status)?;
-                database::write::init_webhook_tags(&session, &webhook_config.name, &webhook_tags)?;
-            }
-        }
-
-        debug!("Finished webhook parse");
-        Ok(())
-    }
-
-    pub(crate) fn wait_lock(&self) -> MutexGuard<database::Session> {
-        loop {
-            if let Ok(guard) = self.session.lock() {
-                break guard; // Break the loop and return the MutexGuard
-            } else {
-                // Otherwise, main thread checks for mutex poison every second
-                debug!("Mutex lock is blocked by poison. Waiting for cleanup...");
-                thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-    }
+    }    
 }

@@ -1,8 +1,6 @@
 use std::error;
 // standard library imports
-use std::env::{args, current_dir};
-use std::fs::exists;
-use std::path::PathBuf;
+use std::env::args;
 use std::str::FromStr;
 
 use daemonize::Daemonize;
@@ -59,9 +57,6 @@ fn main() -> () {
         return;
     }
 
-    // Check if the current binary is running in a dev environment
-    let is_dev_build: bool = check_dev_build().unwrap_or(true);
-
     if cli_args.daemonize {
         println!("Daemonizing process...");
         match daemonize() {
@@ -71,7 +66,7 @@ fn main() -> () {
     }
 
     // Initialize the service
-    let mut service = wesad::service::Service::new(is_dev_build, &cli_args.log_level)
+    let mut service = wesad::service::Service::new(&cli_args.log_level)
         .expect("An unexpected error occurred initializing the service.");
 
     // Exit early if we are only initializing the directories and files
@@ -81,30 +76,6 @@ fn main() -> () {
 
     // Otherwise, enter and run the service.
     service.run().expect("Somethin real bad happened");
-}
-
-/// Check whether the program is running as a precompiled binary or if it is running
-/// in the dev build. This is done by checking whether some of the various dev directories
-/// exist.
-fn check_dev_build() -> Result<bool, Box<dyn error::Error>> {
-    // While in the dev build, the relative path of the binary will be ~/target/debug/
-    // must be mut because the .pop() requires a mutable reference to the PathBuf
-    let root_dir: PathBuf = current_dir().unwrap();
-
-    // root_dir.join() will return a new owned PathBuf with the desired path appended, this way
-    // the original root_dir remains unmutated.
-    // Check for the dev build folders emulating the linux filesystem
-    if root_dir.join("dev/etc").is_dir()
-        && root_dir.join("dev/log").is_dir()
-        && root_dir.join("dev/lib").is_dir()
-        && exists(root_dir.join("target/debug/wesad")).unwrap()
-    {
-        // If this is running from the debug directory, the relative folder "~/state/" will exist
-        // and is functionally the same as /usr/lib/wesad/
-        return Ok(true);
-    }
-
-    return Ok(false);
 }
 
 fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
