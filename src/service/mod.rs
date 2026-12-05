@@ -58,7 +58,7 @@ impl Service {
         let paths = io::ProgramPaths::build_paths();
 
         // Initialize the logging system
-        logging::init_logger(log_level, paths.get_log());
+        logging::init_logger(log_level);
 
         // Initialize persistent local db.
         let session = database::Session::init(&paths.get_persist())

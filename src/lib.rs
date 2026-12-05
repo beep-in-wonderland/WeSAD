@@ -1,7 +1,7 @@
 // standard library imports
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::fs::{File, exists, read_dir};
+use std::fs::{File, read_dir};
 use std::ops::Not;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use axum;
 use chrono; // timing
 use directories;
 use fancy_regex;
-use fern; // logging
+use fern;
 use json; // parsing config files
 use reqwest;
 use serde;

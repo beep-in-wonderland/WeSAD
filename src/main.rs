@@ -3,20 +3,15 @@ use std::error;
 use std::env::args;
 use std::str::FromStr;
 
-use daemonize::Daemonize;
-use directories;
-
 // lib import
 use wesad::{self, logging::Level};
 
 const HELP_TEXT: &str = r#"Usage: wesad [OPTION]
-Example: wesad --detach -l warn
+Example: wesad -l warn
 
 Options:
-    -d, --daemon            Run the process detached from this terminal,
-                                i.e. as a user-space daemon.
     -i, --init              Service initialization only. Creates the required
-                                configuration and data directories.
+                                directories and then exits.
     -l, --log-level [level] The logging level for terminal output and
                                 the generated log file.
                                 Options: error, warn, info, debug.
@@ -30,7 +25,6 @@ information (https://github.com/beep-in-wonderland/WeSAD).
 // of the service.
 pub struct CLIArgs {
     log_level: Level,
-    daemonize: bool,
     init_only: bool,
     help: bool,
 }
@@ -39,7 +33,6 @@ impl Default for CLIArgs {
     fn default() -> Self {
         Self {
             log_level: Level::Info,
-            daemonize: false,
             init_only: false,
             help: false,
         }
@@ -56,14 +49,6 @@ fn main() -> () {
     if cli_args.help {
         print_help_text();
         return;
-    }
-
-    if cli_args.daemonize {
-        println!("Daemonizing process...");
-        match daemonize() {
-            Ok(_) => (),
-            Err(e) => panic!("Failed to daemonize: {e}"),
-        };
     }
 
     // Initialize the service
@@ -94,10 +79,8 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
                             ERROR, WARN, INFO, DEBUG",
                     );
                 }
-            }
-
-            "-d" | "--daemon" => cli_args.daemonize = true,
-
+            },
+            
             "-i" | "--init" => cli_args.init_only = true,
 
             "-h" | "--help" => cli_args.help = true,
@@ -106,26 +89,6 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
     }
 
     Ok(cli_args)
-}
-
-fn daemonize() -> Result<String, wesad::errors::Error> {
-    let dirs = directories::ProjectDirs::from("com", "beepdodev", "wesad")
-        .expect("Failed to find ENV directories");
-
-    let dir = dirs.runtime_dir().unwrap();
-    std::fs::create_dir_all(dir)?;
-
-    let daemonize = Daemonize::new()
-        .pid_file(&dir.join("daemon.pid"))
-        .chown_pid_file(false) // is optional, see `Daemonize` documentation
-        .working_directory(&dir) // for default behaviour.
-        .umask(0o022) // Set umask, `0o027` by default.
-        .privileged_action(|| "Executed before drop privileges");
-
-    match daemonize.start() {
-        Ok(s) => Ok(s.to_string()),
-        Err(e) => Err(wesad::errors::Error::DaemErr(e)),
-    }
 }
 
 fn print_help_text() -> () {
