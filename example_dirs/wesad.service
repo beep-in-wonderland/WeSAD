@@ -1,0 +1,11 @@
+[Unit]
+Description=WEBhook Status and Notification Service
+
+[Service]
+Type=simple
+ExecStart=%h/Apps/WeSAD/wesad -l warn
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

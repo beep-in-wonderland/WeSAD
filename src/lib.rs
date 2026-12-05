@@ -1,32 +1,30 @@
 // standard library imports
-use std::fs::{exists, read_dir, File};
-use std::fmt::Display;
-use std::path::{Path, PathBuf};
-use std::env::current_dir;
-use std::str::FromStr;
-use std::sync::{Arc,Mutex};
-use std::thread::{self, JoinHandle};
 use std::collections::HashMap;
+use std::fmt::Display;
+use std::fs::{File, read_dir};
 use std::ops::Not;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::{self, JoinHandle};
 
 // all crates for the project
-use sqlite; // managing persistent data
-use json; // parsing config files
-use thiserror; // error macros
-use fern; // logging
-use chrono; // timing
-use fancy_regex;
-use reqwest;
 use axum;
-use serde;
+use chrono; // timing
 use directories;
+use fancy_regex;
+use fern;
+use json; // parsing config files
+use reqwest;
+use serde;
+use sqlite; // managing persistent data
+use thiserror; // error macros
 
-
-pub mod service;
-pub mod io;
 pub mod client;
-pub mod errors;
-pub mod logging;
 mod database;
+pub mod errors;
+pub mod io;
+pub mod logging;
+pub mod service;
 mod webhook;
