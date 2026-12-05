@@ -5,8 +5,7 @@ use crate::errors::Error::HttpErr;
 use crate::reqwest;
 use crate::thread;
 use crate::json::{
-    self,
-    object,
+    self
 };
 
 const URI_FLAGS_COMPONENT: &str = "with_components=true";

@@ -51,14 +51,10 @@ impl Service {
     pub fn get_paths(&self) -> &io::ProgramPaths {
         &self.paths
     }
-
-    pub(crate) fn get_runtime_config(&self) -> &io::RuntimeConfig {
-        &self.runtime_config
-    }
     
-    /// Initialization function of the daemon only requires that the paths be specified for this runtime.
+    /// Initialization function of the daemon only requires that the paths be 
+    /// specified for this runtime.
     pub fn new(log_level: &logging::Level) -> Result<Self, errors::Error> {
-        // TODO Rewrite this as a builder eventually with .with_dev_build() as a buildparam
         let paths = io::ProgramPaths::build_paths();
 
         // Initialize the logging system
@@ -134,13 +130,16 @@ impl Service {
         ),
         errors::Error,
     > {
-        // Spawns a thread to continuously update webhooks with current database values
+        // Spawns a thread to continuously update webhooks with current database
+        //  values
         let updater_handle =
-            updater::run(self.clone()).expect("Program does nothing if this fails");
+            updater::run(self.clone())
+                .expect("Program does nothing if this fails");
 
         // Spawns a thread to continuously listen for & execute database updates
         let listener_handle =
-            listener::run(self.clone()).expect("Program does nothing if this fails");
+            listener::run(self.clone())
+                .expect("Program does nothing if this fails");
 
         Ok((updater_handle, listener_handle))
     }
@@ -151,46 +150,56 @@ impl Service {
         listener: &mut ThreadHandle<Result<(), errors::Error>>,
     ) -> Result<(), errors::Error> {
         loop {
-            // Check if either handle has finished executing, which should only happen on a thread-unrecoverable error.
+            // Check if either handle has finished executing, which should only 
+            // happen on a thread-unrecoverable error.
             if updater.is_finished() {
-                warn!("Updater loop failed unexpectedly. Attempting to restart...");
+                warn!("Updater loop failed unexpectedly. Attempting to \
+                    restart...");
 
                 (*updater, *listener) = self
                     .recover_from_thread_failure()
-                    .expect("It is not possible to recover from the current state.");
+                    .expect("Fatal - It is not possible to recover from the \
+                        current state.");
             }
 
             if listener.is_finished() {
-                warn!("HTTP listener failed unexpectedly. Attempting to restart...");
+                warn!("HTTP listener failed unexpectedly. Attempting to \
+                    restart...");
 
                 (*updater, *listener) = self
                     .recover_from_thread_failure()
-                    .expect("It is not possible to recover from the current state.");
+                    .expect("Fatal - It is not possible to recover from the \
+                        current state.");
             }
 
             if self.session.is_poisoned() {
                 warn!("Database mutex poisoned. Attempting to recover...");
-
-                if let Err(poison) = self.session.lock() {
-                    let mut guard = poison.into_inner();
-
-                    let new_session = database::Session::init(&self.paths.get_persist())
-                        .unwrap_or_else(|e| {
-                            panic!("Fatal -  Database could not be recovered: {e}");
-                        });
-
-                    *guard = new_session;
-                    self.session.clear_poison();
-                    warn!("Database mutex recovered. Continuing operation.")
-                }
+                self.recover_poisoned_mutex()
+                    .expect("Fatal - Mutex could not be recovered.");
             }
 
-            // Put the loop to sleep so we only check for thread failure every second
+            // Put the loop to sleep and only check the thread every second
             debug!("Putting main thread to sleep for 1s...");
             thread::sleep(std::time::Duration::from_secs(1));
         }
     }
 
+    fn recover_poisoned_mutex(&self) -> Result<(), errors::Error> {
+        if let Err(poison) = self.session.lock() {
+            match database::Session::init(&self.paths.get_persist()) {
+                Ok(session) => {
+                    *(poison.into_inner()) = session;
+                    self.session.clear_poison();
+                    Ok(())
+                },
+                Err(e) => Err(e)
+            }
+        } else {
+            // Poison wasn't real?
+            unreachable!()
+        }
+    }
+    
     fn recover_from_thread_failure(
         &mut self,
     ) -> Result<

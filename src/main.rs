@@ -26,7 +26,8 @@ HTTP request or this crate's client API. Please visit the github page for more
 information (https://github.com/beep-in-wonderland/WeSAD).
 "#;
 
-// Public struct to hold all args passed during CLI initialization of the service.
+// Public struct to hold all args passed during CLI initialization 
+// of the service.
 pub struct CLIArgs {
     log_level: Level,
     daemonize: bool,
@@ -46,8 +47,8 @@ impl Default for CLIArgs {
 }
 
 fn main() -> () {
-    // Allow the CLI args to be mutable in case these require adjustment during runtime
-    // via user input.
+    // Allow the CLI args to be mutable in case these require adjustment during 
+    // runtime via user input.
     let cli_args = parse_cli_args().unwrap();
 
     // If the help option was listed, ignore the rest of the options.
@@ -88,8 +89,9 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
         match args[i].as_str() {
             "-l" | "--log-level" => {
                 if i < args.len() {
-                    cli_args.log_level = log::Level::from_str(&args[i + 1]).expect(
-                        "Error - Invalid Log Level. Please select from ERROR, WARN, INFO, DEBUG",
+                    cli_args.log_level = log::Level::from_str(&args[i + 1])
+                        .expect("Error - Invalid Log Level. Please select from \
+                            ERROR, WARN, INFO, DEBUG",
                     );
                 }
             }

@@ -175,6 +175,13 @@ async fn post_alert(
         "POST alert received to HTTP listener for webhook: {}",
         &payload.webhook
     );
+
+    // TODO: Add a "raw" flag that allows the client to specify whether this
+    // post should simply put 'content' into a regular Discord text message,
+    // or,
+    // If the 'content' of the POST is a fully-formatted Discord embed
+    // 
+    // Current implementation is a regular Discord text message.
     
     let alert = database::read::alert_webhook(
         &service.wait_lock(), &payload.webhook).unwrap();
