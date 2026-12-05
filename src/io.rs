@@ -10,8 +10,8 @@ use crate::fancy_regex::{
     Regex,
     Captures,
 };
-use crate::webhook::WritableDescriptor;
-use crate::webhook::WritableDescriptorTags;
+use crate::webhook::WriteToWebhooks;
+use crate::webhook::WriteToTags;
 
 pub const ETC_PATH_DEV: &str = "dev/etc/";
 pub const LOG_PATH_DEV: &str = "dev/log/";
@@ -47,7 +47,7 @@ impl RuntimeConfig {
         let json_str = io::open_as_string(
             &paths.get_etc().to_str().unwrap().to_string(),
             &"wesad".to_string(),
-            &".conf".to_string(),
+            &".status".to_string(),
         )
         .unwrap_or(
             // If the file wasn't found, generate an empty json str so defaults get populated
@@ -162,16 +162,16 @@ impl ProgramPaths {
 
         std::fs::create_dir_all(&persist)?;
 
-        match std::fs::File::create_new(&etc.join("wesad.conf")) {
+        match std::fs::File::create_new(&etc.join("wesad.status")) {
             Ok(mut file) => {
                 info!(
-                    "Generated new wesad.conf in {}",
+                    "Generated new wesad.status in {}",
                     &etc.clone().into_string().unwrap()
                 );
                 let _ = file.write(config_defaults_as_str().as_bytes());
             }
             Err(_) => info!(
-                "Found wesad.conf at {}",
+                "Found wesad.status at {}",
                 &etc.clone().into_string().unwrap()
             ),
         }
@@ -366,13 +366,13 @@ fn parser_validate_config(
 ) -> Result<(), errors::Error> {
     if json_data["url"].is_string() {
     } else {
-        ConfigErr(format!("{}.conf: invalid webhook url.", &name));
+        ConfigErr(format!("{}.status: invalid webhook url.", &name));
     }
 
     if json_data["type"].is_string() {
     } else {
         ConfigErr(format!(
-            "{}.conf: invalid webhook type. Choose \"status\" or \"alert\".",
+            "{}.status: invalid webhook type. Choose \"status\" or \"alert\".",
             &name
         ));
     }
@@ -384,7 +384,7 @@ fn parser_validate_config(
 
     } else {
         ConfigErr(format!(
-            "{}.conf: invalid webhook type. Choose \"status\" or \"alert\".",
+            "{}.status: invalid webhook type. Choose \"status\" or \"alert\".",
             &name
         ));
     }
@@ -393,7 +393,7 @@ fn parser_validate_config(
     if json_data["interval"].is_string() {
     } else {
         ConfigErr(format!(
-            "{}.conf: invalid webhook interval type. Choose 'seconds', \
+            "{}.status: invalid webhook interval type. Choose 'seconds', \
             'minutes', or 'hours'.",
             &name
         ));
@@ -402,7 +402,7 @@ fn parser_validate_config(
     if json_data["period"].is_number() {
     } else {
         ConfigErr(format!(
-            "{}.conf: invalid webhook interval value. Choose an integer.",
+            "{}.status: invalid webhook interval value. Choose an integer.",
             &name
         ));
     }

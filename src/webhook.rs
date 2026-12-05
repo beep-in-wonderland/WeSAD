@@ -2,17 +2,24 @@ use super::*;
 use std::fmt;
 use std::ops::Add;
 
-pub(crate) trait WritableDescriptor {
+pub(crate) trait WriteToWebhooks {
     /// Writes the webhook into the database, updating in-place if it already
     /// exists.
     fn write_to_webhooks_table(&self, session: &database::Session)
         -> Result<(), errors::Error>;
 }
 
-pub(crate) trait WritableDescriptorTags {
+pub(crate) trait WriteToTags {
     fn write_to_tags_table(
         &self, tags: &Vec<String>, session: &database::Session
     )-> Result<(), errors::Error>;
+}
+
+pub(crate) trait WebhookDescriptor {
+    fn get_name(&self) -> &String;
+    fn get_path(&self) -> &String;
+    fn get_url(&self) -> &String;
+    fn get_type(&self) -> WebhookType;
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -35,12 +42,49 @@ impl StatusDescriptor {
     }
 }
 
+impl WebhookDescriptor for StatusDescriptor{
+    fn get_name(&self) -> &String {
+        &self.name
+    }
+
+    fn get_path(&self) -> &String {
+        &self.path
+    }
+
+    fn get_url(&self) -> &String {
+        &self.url
+    }    
+
+    fn get_type(&self) -> WebhookType {
+        WebhookType::Status
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct AlertDescriptor {
     pub name: String,
     pub url: String,
     pub path: String,
 }
+
+impl WebhookDescriptor for AlertDescriptor {
+    fn get_name(&self) -> &String {
+        &self.name
+    }
+
+    fn get_path(&self) -> &String {
+        &self.path
+    }
+
+    fn get_url(&self) -> &String {
+        &self.url
+    }
+
+    fn get_type(&self) -> WebhookType {
+        WebhookType::Alert
+    }
+}
+
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum WebhookType {

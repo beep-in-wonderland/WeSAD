@@ -2,7 +2,7 @@ use crate::webhook;
 
 use super::*;
 
-impl webhook::WritableDescriptor for webhook::StatusDescriptor {
+impl webhook::WriteToWebhooks for webhook::StatusDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session)
         -> Result<(), errors::Error>
     {
@@ -13,7 +13,7 @@ impl webhook::WritableDescriptor for webhook::StatusDescriptor {
     }
 }
 
-impl webhook::WritableDescriptorTags for webhook::StatusDescriptor {
+impl webhook::WriteToTags for webhook::StatusDescriptor {
     fn write_to_tags_table(&self, tags: &Vec<String>, session: &super::Session)
     -> Result<(), errors::Error>
     {
@@ -30,7 +30,7 @@ impl webhook::WritableDescriptorTags for webhook::StatusDescriptor {
     }
 }
 
-impl webhook::WritableDescriptor for webhook::AlertDescriptor {
+impl webhook::WriteToWebhooks for webhook::AlertDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session)
         -> Result<(), errors::Error>
     {
@@ -285,7 +285,7 @@ fn init_update_alert_webhook(
                 {TAB_WEBHOOKS} 
             SET
                 {COL_WEBHOOK_URL}=:url, 
-                {COL_WEBHOOK_TYPE}=:type,
+                {COL_WEBHOOK_TYPE}='alert',
                 {COL_PATH}=:path,
                 {COL_ORPHANED}='0'
             WHERE 

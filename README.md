@@ -37,7 +37,7 @@ WeSAD is currently designed for, and functions on, my particular Linux distribut
 some discord-sepcific URI flags are hard-coded into the HTTP requests, so this
 is all it can be used for for the time being. 
 
-I intend see what I can do to improve the webhook, and by extension general HTTP capabilities, of this service by moving some of the assumptions made by the code into the individual `webhook.conf` files. For example:
+I intend see what I can do to improve the webhook, and by extension general HTTP capabilities, of this service by moving some of the assumptions made by the code into the individual `webhook.status` files. For example:
 - URI flags
 - Header values
 - User-specified HTTP method per-webhook
@@ -63,25 +63,25 @@ The usage pattern for WeSAD is to:
 There is a log which is saved in a location dependent on your OS, for example on Linux it should be: `~/.local/state/wesad/`. The log level can be changed with the `-l` or `--log-level` command line argument.
 
 ## Config
-The user provides configuration in the form of name-paired `.conf` and `.json` files in the project's `webhooks.d` directory, located in:
+The user provides configuration in the form of name-paired `.status` and `.tags` files in the project's `webhooks.d` directory, located in:
 | OS      | Config Path                                                  |
 |---------|--------------------------------------------------------------|
-| Linux   | `~/.config/wesad`                                        |
+| Linux   | `~/.statusig/wesad`                                        |
 | Mac     | `/Users/Alice/Library/Application Support/com.beepdodev.wesad` |
 | Windows | `C:\Users\Alice\AppData\Roaming\wesad\`                        |
 
 If these locations do not appear, run the program once first in initialization mode: `wesad --init`.
 
-If a custom ip address and port is needed, there is a `wesad.conf` (generated with defaults on first run) located in the above directory which allows the user to specify these values. 
+If a custom ip address and port is needed, there is a `wesad.status` (generated with defaults on first run) located in the above directory which allows the user to specify these values. 
 - It is highly recommended to keep the ip address as the default `0.0.0.0` unless you know what you're doing. 
 - The port can be freely changed to your liking
   - Please note the default client api entrypoint `wesad::client::Client::new()` will use the default port of `22000`. If you wish to specify a custom port, you must build the client by specifying the full endpoint url, e.g. `http://your-ip:10101` in the `new_from_endpoint(url)` function instead. See [this example](#client-api-example).
 
 ## webhooks.d
-Each pair of `.conf` and `.json` files must have the same name to be associated 
-with one another, and both **must** be present for the program to read them e.g. `astley.conf` and `astley.json`.
+Each pair of `.status` and `.tags` files must have the same name to be associated 
+with one another, and both **must** be present for the program to read them e.g. `astley.status` and `astley.tags`.
 
-Each `.conf` file contains metadata about its webhook: 
+Each `.status` file contains metadata about its webhook: 
 ```json
 {
     "url" : "https://discord.com/api/webhooks/yourwebhook",
@@ -93,7 +93,7 @@ Each `.conf` file contains metadata about its webhook:
                             //   leave null or delete this line.
 }
 ```
-The `.json` file contains the full raw HTTP body for its webhook request. This should also include all placeholder values that will be replaced by live data, called `tags`, which are a core concept of this service. Tags are indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
+The `.tags` file contains the full raw HTTP body for its webhook request. This should also include all placeholder values that will be replaced by live data, called `tags`, which are a core concept of this service. Tags are indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
 
 New `tags` are initialized with the text value of `"*empty*"`.
 
@@ -105,7 +105,7 @@ By default, WeSAD will create a webserver on `localhost:22000`.
   - The body of the request should be structured as follows:
 ```json
 {
-    "webhook" : "astley",     // webhook identifier, same name as the .conf
+    "webhook" : "astley",     // webhook identifier, same name as the .status
     "update_type" : "status", // The webhook type
     "content" : [             // The tags to be updated. Formatted as an array
                               // of {tag, value} JSON obects, called TagValue
@@ -130,30 +130,30 @@ Alternatively, data can be sent to the service via the public client API in `wes
 
 # Example
 ## Astley example
-In the [`example_dirs/etc/webhooks.d`](/example_dirs/etc/webhooks.d/) directory of this repo you can find the example config pairing [`astley.conf`](/example_dirs/etc/webhooks.d/astley.conf) and [`astley.json`](/example_dirs/etc/webhooks.d/astley.json). If you make sure to replace the `url` in `astley.conf` with a valid discord webhook, you can test things out right away: 
+In the [`example_dirs/etc/webhooks.d`](/example_dirs/etc/webhooks.d/) directory of this repo you can find the example config pairing [`astley.status`](/example_dirs/etc/webhooks.d/astley.status) and [`astley.tags`](/example_dirs/etc/webhooks.d/astley.tags). If you make sure to replace the `url` in `astley.status` with a valid discord webhook, you can test things out right away: 
 - Compile (no downloads yet, sorry) the binary and run it once with the `-i` or `--init` command line argument.
   - This will run the service in "initialization" mode which will create the required folders on your computer then exit.
-- Locate your OS's `wesad/etc/webhooks.d` config folder (see [here](#config) for that location) and move the `astley.conf` and `astley.json` files into it.
+- Locate your OS's `wesad/etc/webhooks.d` config folder (see [here](#config) for that location) and move the `astley.status` and `astley.tags` files into it.
 - Run the program again, this time with no additional command line arguments.
   - This will open attached to your terminal for easy log viewing and shutdown.
   - At this time, you should also receive the blank webhook message in your webhook channel:
 
 ![astley-new-message](docs/examples/astley/fresh.png)
 
-- Download or copy the [`example-update.json`](/example_dirs/example-update.json) file from `example_dirs`. 
+- Download or copy the [`example-update.tags`](/example_dirs/example-update.tags) file from `example_dirs`. 
   - This is a fully formatted status payload designed to work with this example.
-- Open or otherwise navigate your terminal to the location of `example-update.json` 
-- Run the (Linux) command `curl -i --header "Content-Type: application/json" --data "$(cat example-update.json)" "localhost:22000/status"` to send a POST with the `example-update.json` payload to the service.
+- Open or otherwise navigate your terminal to the location of `example-update.tags` 
+- Run the (Linux) command `curl -i --header "Content-Type: application/json" --data "$(cat example-update.tags)" "localhost:22000/status"` to send a POST with the `example-update.tags` payload to the service.
 
 In your WeSAD terminal, you should see an INFO log acknowledgement of the POST request.
 
 ![POST-received](/docs/examples/astley/received.png)
 
-The `astley.conf` example is set to update every `7` seconds, so wait, and soon enough you should see the *empty* tags replaced with the data from `example-update.json`!
+The `astley.status` example is set to update every `7` seconds, so wait, and soon enough you should see the *empty* tags replaced with the data from `example-update.tags`!
 
 ![astley example](docs/examples/astley/updated.png)
 
-At this point you can experiment with changing the `example-update.json` payload, tweaking the template `astley.json`, or start otherwise start setting up your own dashboard!
+At this point you can experiment with changing the `example-update.tags` payload, tweaking the template `astley.tags`, or start otherwise start setting up your own dashboard!
 
 ## Client API example
 Using the same setup as the above Astley example, you can also send the updated data using the available API:
@@ -176,7 +176,7 @@ my_tag_data.push(TagValue::new("give", "give you up"));
 my_tag_data.push(TagValue::new("let", "let you down"));
 my_tag_data.push(TagValue::new("run", "run around and desert you"));
 
-// Here, the webhook name receiving the tags is "astley" (`.conf`)
+// Here, the webhook name receiving the tags is "astley" (`.status`)
 client.send_tags("astley", my_tag_data);
 ```
 

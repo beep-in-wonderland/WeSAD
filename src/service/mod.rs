@@ -1,11 +1,8 @@
 use super::*;
 
-use crate::database::Session;
 use crate::io;
 use crate::thread;
 
-use crate::chrono;
-use crate::json;
 use crate::logging::{debug, error, info, warn};
 use crate::webhook;
 use crate::{Arc, Mutex};
@@ -32,7 +29,7 @@ impl ThreadHandle<Result<(), errors::Error>> {
 }
 
 /// The Service struct contains the environment paths for the program and the
-/// runtime config (wesad.conf). As well, it contains a wrapper for the sqlite
+/// runtime config (wesad.status). As well, it contains a wrapper for the sqlite
 /// databse, which is futher wrapped by a Mutex and Arc for sharing across
 /// threads.
 ///

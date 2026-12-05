@@ -12,8 +12,13 @@ use crate::serde::Deserialize;
 #[derive(Deserialize)]
 struct StatusUpdate {
     webhook: String,
-    update_type: String,
     content: Vec<TagValue>,
+}
+
+#[derive(Deserialize)]
+struct AlertUpdate {
+    webhook: String,
+    content: String,
 }
 
 impl Display for StatusUpdate {
@@ -28,9 +33,8 @@ impl Display for StatusUpdate {
             f,
             "StatusUpdate:
         webhook: {}
-        update_type: {}
         values:{}",
-            self.webhook, self.update_type, values_str
+            self.webhook, values_str
         )
     }
 }
@@ -120,14 +124,6 @@ async fn post_status(
         &payload.webhook
     );
 
-    if let Ok(t) = webhook::WebhookType::from_str(&payload.update_type) {
-        if t != webhook::WebhookType::Status {
-            return StatusCode::NOT_ACCEPTABLE;
-        }
-    } else {
-        return StatusCode::NOT_ACCEPTABLE;
-    }
-
     let guard = service.wait_lock();
 
     for pl in &payload.content {
@@ -173,14 +169,40 @@ async fn get_health(State(service): State<service::Service>) -> StatusCode {
 
 async fn post_alert(
     State(service): State<service::Service>,
-    Json(payload): Json<StatusUpdate>,
+    Json(payload): Json<AlertUpdate>,
 ) -> StatusCode {
     info!(
         "POST alert received to HTTP listener for webhook: {}",
         &payload.webhook
     );
-    let _angry_poisoner = service.wait_lock();
-    todo!();
+    
+    let alert = database::read::alert_webhook(
+        &service.wait_lock(), &payload.webhook).unwrap();
+
+    let payload_component = json::object! {
+        id: 349329185,
+        type: 10,
+        content: payload.content.as_str()
+    };
+    
+    let alert_payload: json::JsonValue = json::object!{
+            content: "",
+            tts: false,
+            flags: 32768,
+            embeds: [],
+            components: [
+                payload_component
+            ],
+            actions: {}
+        };
+    
+    if let Err(e) = updater::http_post_new_webhook(
+        &alert, &alert_payload.to_string()).await {
+            warn!("POST alert failed for webhook {} with error code: {e}",
+            &payload.webhook
+            );
+            return StatusCode::INTERNAL_SERVER_ERROR
+        }
 
     StatusCode::OK
 }

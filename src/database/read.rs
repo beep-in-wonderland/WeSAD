@@ -8,7 +8,7 @@ pub fn webhook_by_name(session: &Session, name: &String) -> Option<usize> {
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement.bind((":name", name.as_str())).unwrap();
-    statement.next().unwrap();
+    statement.next().expect("Single execution query");
     statement
         .read::<String, usize>(0)
         .map_or(None, |s| Some(s.parse::<usize>().unwrap()))
@@ -49,7 +49,7 @@ pub fn all_tags_by_webhook_name(
     Ok(result)
 }
 
-pub fn webhook_statuses(session: &Session) 
+pub fn status_webhooks(session: &Session) 
 -> Result<Vec<webhook::StatusDescriptor>, errors::Error> {
     let mut result = Vec::new();
     let query: String = format!(
@@ -96,4 +96,41 @@ pub fn webhook_statuses(session: &Session)
     }
 
     Ok(result)
+}
+
+pub fn alert_webhook(session: &Session, name: &String) 
+-> Result<webhook::AlertDescriptor, errors::Error> {
+    
+    let query: String = format!(
+        "
+        SELECT
+            {COL_WEBHOOK_NAME},
+            {COL_WEBHOOK_URL},
+            {COL_PATH}
+        FROM
+            {TAB_WEBHOOKS}
+        WHERE
+            {COL_WEBHOOK_TYPE} = 'alert'
+            AND {COL_WEBHOOK_NAME} = :name
+        ORDER BY
+            {COL_LAST}
+        ASC;
+        "
+    );
+
+    
+    let mut statement = session.connection.prepare(query)?;
+    statement.bind((":name", name.as_str()))?;
+    statement.next().expect("Single execution query");
+    
+    let name = statement.read::<String, _>(COL_WEBHOOK_NAME)?;
+    let url = statement.read::<String, _>(COL_WEBHOOK_URL)?;
+    let path = statement.read::<String, _>(COL_PATH)?;
+
+    Ok(webhook::AlertDescriptor {
+        name,
+        url,
+        path,
+    })
+
 }
