@@ -55,6 +55,7 @@ The core service listens for updates via HTTP. This way, you can still send stat
 The usage pattern for WeSAD is to:
 - Configure your webhooks in the `webhooks.d` directory.
 - Run the service, ideally as a constant background process via `systemd`.
+  - An example `.service` file is provided [here](example_dirs/wesad.service)
 - Use either HTTP POST or the crate API to send updates to the service from other programs or devices.
 
 Logging is output to the terminal window. If running the service via `systemd` as intended, you can also view the logs via `journalctl`. The log level can be changed with the `-l` or `--log-level` command line argument on the binary.
@@ -75,35 +76,55 @@ If a custom ip address and port is needed, there is a `wesad.conf` (generated wi
   - Please note the default client api entrypoint `wesad::client::Client::new()` will use the default port of `22000`. If you wish to specify a custom port, you must build the client by specifying the full endpoint url, e.g. `http://your-ip:10101` in the `new_from_endpoint(url)` function instead. See [this example](#client-api-example).
 
 ## webhooks.d
-Each pair of `.status` and `.tags` files must have the same name to be associated 
-with one another, and both **must** be present for the program to read them e.g. `astley.status` and `astley.tags`.
+### Status messages
+Status messages are configured using a pair of `.status` and `.tags` files. 
+They must have the same name to be associated with one another, and both 
+**must** be present for the program to read them e.g. `astley.status` and 
+`astley.tags`.
 
 Each `.status` file contains metadata about its webhook: 
 ```json
 {
     "url" : "https://discord.com/api/webhooks/yourwebhook",
-    "type" : "status",      // or "alert"
-    "interval" : "seconds", // or "milliseconds", "mintues", "days"
+    "interval" : "seconds", // or "milliseconds", "mintues", "hours"
     "period" : 7            // Based on the interval above. Integer values.
-    "msg_id" : "abc123"     // For discord webhooks. Include if editing
+    "msg_id" : "abc123"     // For Discord webhooks. Include if editing
                             //   an existing webhook message. Otherwise,
                             //   leave null or delete this line.
 }
 ```
-The `.tags` file contains the full raw HTTP body for its webhook request. This should also include all placeholder values that will be replaced by live data, called `tags`, which are a core concept of this service. Tags are indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
+The `.tags` file contains the **full raw HTTP body** for it's webhook request. 
+This should also include all placeholder values that will be replaced by live 
+data, called `tags`, which are a core concept of this service. Tags are 
+indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
 
-New `tags` are initialized with the text value of `"*empty*"`.
+When a tag is first initialized into the database, it is given the text value:
+`*empty*`.
+
+### Alert messages 
+Alert messages are a `.alert` file and contains only the target url: 
+```json
+{
+    "url" : "https://discord.com/api/webhooks/yourwebhook",
+}
+```
+
+When sending an alert, the HTTP content is pre-formatted as a Discord embed. You
+only need to specify the markdown content of your message, for example:
+```md
+# My my!
+It appears a new *human* has entered this realm!
+```
 
 ## Sending new data via HTTP
-By default, WeSAD will create a webserver on `localhost:22000`.
-- You can check the service is active and listening by doing an HTTP `GET` to the endpoint `localhost:22000/health`
+By default, WeSAD will create a webserver on `http://localhost:22000`.
+- You can check the service is active and listening by doing an HTTP `GET` to the endpoint `http://localhost:22000/health`
 - Updated tag data for status webhooks is sent as a POST to the `/status` api endpoint. 
   - The only required header is `"Content-Type" : "application/json"`. 
   - The body of the request should be structured as follows:
 ```json
 {
     "webhook" : "astley",     // webhook identifier, same name as the .status
-    "update_type" : "status", // The webhook type
     "content" : [             // The tags to be updated. Formatted as an array
                               // of {tag, value} JSON obects, called TagValue
         {
