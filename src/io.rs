@@ -47,7 +47,7 @@ impl RuntimeConfig {
         let json_str = io::open_as_string(
             &paths.get_etc().to_str().unwrap().to_string(),
             &"wesad".to_string(),
-            &".status".to_string(),
+            &".conf".to_string(),
         )
         .unwrap_or(
             // If the file wasn't found, generate an empty json str so defaults get populated
