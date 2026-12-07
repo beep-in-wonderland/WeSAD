@@ -14,30 +14,28 @@
 - [Architecture](#architecture)
   
 # About
-**WeSAD (WEbhook Status and Alerting Daemon)**, is a small WORK IN PROGRESS program built in Rust as a centralized self-hosted service for managing webhook messages from various data sources.
+**WeSAD (WEbhook Status and Alerting dService)** *(name to be changed soon)*, is a small WORK IN PROGRESS program built in Rust as a centralized self-hosted service for managing webhook messages from various data sources.
 
 I made it for my home server to solve a problem: I wanted a highly modifiable discord dashboard for my various, unrelated services running on my server. Of course, there are other solutions capable of doing this, but I wanted to do it myself :)
 
-WeSAD solves this problem by acting as a single recipient for any and all status updates and alerts from my devices, scripts, and services. It stores all the data it receives, and then periodically refreshes appropriate webhooks with the current fresh data.
+WeSAD solves this problem by starting a small webserver which acts as a single recipient for any and all status updates and alerts from my devices, scripts, and services. It stores all the data it receives. On set intervals, the service refreshes appropriate webhooks with the current data.
 
 WeSAD allows for an indefinite number of concurrent webhooks, all with:
 - Independent data
 - Update intervals
 
-And has (will have) two (maybe more?) primary webhook "types":
-- `status` messages,which are edited in-place such as for quick-view dashboards, and
+WeSAD has two primary webhook types:
+- `status` messages, which are edited in-place such as for quick-view dashboards
 - `alert` messages, which fire off new messages when explicitly requested.
-  - Alerts are not yet implemented.
 
 # OS & webhook support
 
 WeSAD is currently designed for, and functions on, my particular Linux distribution (x86 CachyOS). Some small steps have been taken towards eventual cross-compatibility, but have not been tested. If this is something you'd like to see, please let me know!
 
-**The service is designed primarily with Discord's webhooks in mind.** Currently,
-some discord-sepcific URI flags are hard-coded into the HTTP requests, so this
-is all it can be used for for the time being. 
+**The service is designed primarily with Discord's webhooks in mind.** Some discord-sepcific URI flags are hard-coded into the HTTP requests, so this
+is all it can be used for for the time being. There are plans to change this.
 
-I intend see what I can do to improve the webhook, and by extension general HTTP capabilities, of this service by moving some of the assumptions made by the code into the individual `webhook.status` files. For example:
+I intend to improve the general HTTP capabilities of this service by moving some of the assumptions made by the code into the individual `webhook.status` files. For example:
 - URI flags
 - Header values
 - User-specified HTTP method per-webhook
@@ -46,67 +44,87 @@ Though as this is a little passion project, I make no promises.
 
 # Crate
 This project contains both:
-1. The core daemonizable service, ran as a compiled binary.
+1. The core service, ran as a compiled binary.
 2. A minimal client API, accessed as a library within the crate.
 
 The client API was included to further minimize the code required for sending updates to the daemon from external scripts (see this [example](#client-api-example)).
 
-The core service listens for updates via HTTP, so it is intended that you can still send status updates in situations where importing this crate is undesired or not feasible, *e.g.* some embedded devices, using other languages, etc...
+The core service listens for updates via HTTP. This way, you can still send status updates in situations where importing this crate is undesired or not feasible, *e.g.* some embedded systems, other languages, etc...
 
 # Usage
 The usage pattern for WeSAD is to:
 - Configure your webhooks in the `webhooks.d` directory.
-- Run the service, ideally as a constant background process.
-  - Use the `--help` shout to see CLI options: `wesad --help`
-- Use either HTTP POST or the client API to send updates to the service from other programs or devices.
+- Run the service, ideally as a constant background process via `systemd`.
+  - An example `.service` file is provided [here](example_dirs/wesad.service)
+- Use either HTTP POST or the crate API to send updates to the service from other programs or devices.
 
-There is a log which is saved in a location dependent on your OS, for example on Linux it should be: `~/.local/state/wesad/`. The log level can be changed with the `-l` or `--log-level` command line argument.
+Logging is output to the terminal window. If running the service via `systemd` as intended, you can also view the logs via `journalctl`. The log level can be changed with the `-l` or `--log-level` command line argument on the binary.
 
 ## Config
-The user provides configuration in the form of name-paired `.status` and `.tags` files in the project's `webhooks.d` directory, located in:
+The user provides configuration in the form of static files in the project's `webhooks.d` directory, located in:
 | OS      | Config Path                                                  |
 |---------|--------------------------------------------------------------|
 | Linux   | `~/.statusig/wesad`                                        |
 | Mac     | `/Users/Alice/Library/Application Support/com.beepdodev.wesad` |
 | Windows | `C:\Users\Alice\AppData\Roaming\wesad\`                        |
 
-If these locations do not appear, run the program once first in initialization mode: `wesad --init`.
+If these locations do not appear, run the program manually once in initialization mode: `wesad --init`.
 
-If a custom ip address and port is needed, there is a `wesad.status` (generated with defaults on first run) located in the above directory which allows the user to specify these values. 
+If a custom ip address and port is needed, there is a `wesad.conf` (generated with defaults on first run) located in the above directory which allows the user to specify these values. 
 - It is highly recommended to keep the ip address as the default `0.0.0.0` unless you know what you're doing. 
 - The port can be freely changed to your liking
   - Please note the default client api entrypoint `wesad::client::Client::new()` will use the default port of `22000`. If you wish to specify a custom port, you must build the client by specifying the full endpoint url, e.g. `http://your-ip:10101` in the `new_from_endpoint(url)` function instead. See [this example](#client-api-example).
 
 ## webhooks.d
-Each pair of `.status` and `.tags` files must have the same name to be associated 
-with one another, and both **must** be present for the program to read them e.g. `astley.status` and `astley.tags`.
+### Status messages
+Status messages are configured using a pair of `.status` and `.tags` files. 
+They must have the same name to be associated with one another, and both 
+**must** be present for the program to read them e.g. `astley.status` and 
+`astley.tags`.
 
 Each `.status` file contains metadata about its webhook: 
 ```json
 {
     "url" : "https://discord.com/api/webhooks/yourwebhook",
-    "type" : "status",      // or "alert"
-    "interval" : "seconds", // or "milliseconds", "mintues", "days"
+    "interval" : "seconds", // or "milliseconds", "mintues", "hours"
     "period" : 7            // Based on the interval above. Integer values.
-    "msg_id" : "abc123"     // For discord webhooks. Include if editing
+    "msg_id" : "abc123"     // For Discord webhooks. Include if editing
                             //   an existing webhook message. Otherwise,
                             //   leave null or delete this line.
 }
 ```
-The `.tags` file contains the full raw HTTP body for its webhook request. This should also include all placeholder values that will be replaced by live data, called `tags`, which are a core concept of this service. Tags are indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
+The `.tags` file contains the **full raw HTTP body** for it's webhook request. 
+This should also include all placeholder values that will be replaced by live 
+data, called `tags`, which are a core concept of this service. Tags are 
+indicated using double dollar-signs around the key, e.g. `Never gonna $$give$$`.
 
-New `tags` are initialized with the text value of `"*empty*"`.
+When a tag is first initialized into the database, it is given the text value:
+`*empty*`.
+
+### Alert messages 
+Alert messages are a `.alert` file and contains only the target url: 
+```json
+{
+    "url" : "https://discord.com/api/webhooks/yourwebhook",
+}
+```
+
+When sending an alert, the HTTP content is pre-formatted as a Discord embed. You
+only need to specify the markdown content of your message, for example:
+```md
+# My my!
+It appears a new *human* has entered this realm!
+```
 
 ## Sending new data via HTTP
-By default, WeSAD will create a webserver on `localhost:22000`.
-- You can check the service is active and listening by doing an HTTP `GET` to the endpoint `localhost:22000/health`
+By default, WeSAD will create a webserver on `http://localhost:22000`.
+- You can check the service is active and listening by doing an HTTP `GET` to the endpoint `http://localhost:22000/health`
 - Updated tag data for status webhooks is sent as a POST to the `/status` api endpoint. 
   - The only required header is `"Content-Type" : "application/json"`. 
   - The body of the request should be structured as follows:
 ```json
 {
     "webhook" : "astley",     // webhook identifier, same name as the .status
-    "update_type" : "status", // The webhook type
     "content" : [             // The tags to be updated. Formatted as an array
                               // of {tag, value} JSON obects, called TagValue
         {
