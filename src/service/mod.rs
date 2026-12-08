@@ -79,12 +79,14 @@ impl Service {
             &self
         ) {
             error!(
-                "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
+                "Error occurred reading webhook configs. Consider investigating\
+                and restarting the daemon: {e}"
             );
         }
 
         // Lock the session mutex and drop all orphaned values
         let session = self.session.lock().expect("poisoned");
+        database::read::print_all_tags(&session)?;
         database::write::drop_orphaned_values(&session)?;
         drop(session);
 
@@ -98,7 +100,8 @@ impl Service {
     pub fn reload_configs(&self) -> Result<(), errors::Error> {
         if let Err(e) = self.parse_all_configs() {
             error!(
-                "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
+                "Error occurred reading webhook configs. Consider investigating\
+                and restarting the daemon: {e}"
             );
         };
 
