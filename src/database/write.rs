@@ -20,8 +20,10 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
         for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
             if let Some(tag) = read::tag_by_name(&session, &self.name, &tag) {
+                debug!("Updating [{}]-[{}]", &self.name, &tag);
                 init_update_webhook_tag(&session.connection, &self.name, &tag)?;
             } else {
+                debug!("Creating [{}]-[{}]", &self.name, &tag);
                 init_add_webhook_tag(&session.connection, &self.name, &tag)?;
             }
         }
@@ -186,7 +188,7 @@ fn init_add_status_webhook(
             {COL_LAST}, 
             {COL_MESSAGE_ID}
         ) 
-            VALUES (:name, :url, 'status', :path, :period, '0', 0, :msg_id)");
+            VALUES (:name, :url, 'status', :path, :period, 0, 0, :msg_id)");
 
     let mut statement = connection.prepare(query).unwrap();
 
@@ -226,7 +228,7 @@ fn init_update_status_webhook(
                 {COL_WEBHOOK_TYPE}='status',
                 {COL_PATH}=:path,
                 {COL_PERIOD}=:period, 
-                {COL_ORPHANED}='0'
+                {COL_ORPHANED}=0
             WHERE 
                 {COL_WEBHOOK_NAME} = :name;
         ");
@@ -256,7 +258,7 @@ fn init_add_alert_webhook(
     let query = format!("INSERT INTO 
             {TAB_WEBHOOKS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_URL}, {COL_WEBHOOK_TYPE},
             {COL_PATH}, {COL_PERIOD}, {COL_ORPHANED}, {COL_LAST}, {COL_MESSAGE_ID}) 
-            VALUES (:name, :url, :type, :path, :period, '0', 0, :msg_id)");
+            VALUES (:name, :url, :type, :path, :period, 0, 0, :msg_id)");
 
     let mut statement = connection.prepare(query).unwrap();
 
@@ -287,7 +289,7 @@ fn init_update_alert_webhook(
                 {COL_WEBHOOK_URL}=:url, 
                 {COL_WEBHOOK_TYPE}='alert',
                 {COL_PATH}=:path,
-                {COL_ORPHANED}='0'
+                {COL_ORPHANED}=0
             WHERE 
                 {COL_WEBHOOK_NAME} = :name;
         ");
@@ -315,7 +317,7 @@ fn init_update_webhook_tag(
             UPDATE 
                 {TAB_TAGS} 
             SET  
-                {COL_ORPHANED}='0'
+                {COL_ORPHANED}=0
             WHERE 
                 {COL_WEBHOOK_NAME}=:name 
                 AND {COL_WEBHOOK_TAG}=:tag;
@@ -341,7 +343,7 @@ fn init_add_webhook_tag(
 ) -> Result<(), errors::Error> {
     let query = format!("INSERT INTO 
             {TAB_TAGS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_TAG}, {COL_WEBHOOK_TAG_VALUE}, {COL_ORPHANED}) 
-            VALUES (:name, :tag, '*empty*' , '0')");
+            VALUES (:name, :tag, '*empty*' , 0)");
 
     let mut statement = connection.prepare(query).unwrap();
 
