@@ -19,7 +19,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
     {
         for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
-            if let Some(tag) = read::tag_by_name(&session, &self.name, &tag) {
+            if let Some(mytag) = read::tag_by_name(&session, &self.name, &tag) {
                 debug!("Updating [{}]-[{}]", &self.name, &tag);
                 init_update_webhook_tag(&session.connection, &self.name, &tag)?;
             } else {

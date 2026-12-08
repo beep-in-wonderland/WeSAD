@@ -134,3 +134,35 @@ pub fn alert_webhook(session: &Session, name: &String)
     })
 
 }
+
+// Debugging tool
+pub(crate) fn print_all_tags(session: &Session) -> Result<(), errors::Error> {
+    let query = format!("
+        SELECT
+            {COL_WEBHOOK_NAME},
+            {COL_WEBHOOK_TAG},
+            {COL_WEBHOOK_TAG_VALUE},
+            {COL_ORPHANED}
+        FROM
+            {TAB_TAGS};
+        ");
+
+    let mut statement = session.connection.prepare(query)?;
+    
+    while let sqlite::State::Row = statement.next()? {
+        
+        let webhook = statement.read::<String, _>(COL_WEBHOOK_NAME)?;
+        let tag = statement.read::<String, _>(COL_WEBHOOK_TAG)?;
+        let value = statement.read::<String, _>(COL_WEBHOOK_TAG_VALUE)?;
+        let orphan = statement.read::<String, _>(COL_ORPHANED)?;
+
+        debug!("{} - {} - {} - {}", 
+            webhook,
+            tag,
+            value,
+            orphan);
+    };
+    
+    Ok(())
+}
+
