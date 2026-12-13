@@ -17,7 +17,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
         tags: &[String],
         session: &super::Session,
     ) -> Result<(), errors::Error> {
-        for ref tag in tags {
+        for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
             if let Some(_mytag) = read::tag_by_name(session, self.get_name(), tag) {
                 debug!("Updating [{}]-[{}]", self.get_name(), tag);
