@@ -26,7 +26,7 @@ impl Display for StatusUpdate {
         let mut values_str: String = String::from("\n");
 
         for pl in &self.content {
-            values_str = values_str + format!("{} : \"{}\"", pl.tag, pl.value).as_str();
+            values_str.push_str(format!("{} : \"{}\"", pl.tag, pl.value).as_str());
         }
 
         write!(
@@ -88,7 +88,7 @@ fn listen_http(service: crate::service::Service) -> Result<(), errors::Error> {
 async fn build_listener(service: &Service) -> Result<(), errors::Error> {
     let target_ip = format!(
         "{}:{}",
-        &service.runtime_config.listener_addr, &service.runtime_config.listener_port
+        service.runtime_config.listener_addr, service.runtime_config.listener_port
     );
 
     let app: axum::Router = axum::Router::new()
@@ -121,7 +121,7 @@ async fn post_status(
 ) -> StatusCode {
     info!(
         "POST received to HTTP listener for webhook: {}",
-        &payload.webhook
+        payload.webhook
     );
 
     let guard = service.wait_lock();
@@ -173,43 +173,42 @@ async fn post_alert(
 ) -> StatusCode {
     info!(
         "POST alert received to HTTP listener for webhook: {}",
-        &payload.webhook
+        payload.webhook
     );
 
     // TODO: Add a "raw" flag that allows the client to specify whether this
     // post should simply put 'content' into a regular Discord text message,
     // or,
     // If the 'content' of the POST is a fully-formatted Discord embed
-    // 
+    //
     // Current implementation is a regular Discord text message.
-    
-    let alert = database::read::alert_webhook(
-        &service.wait_lock(), &payload.webhook).unwrap();
+
+    let alert = database::read::alert_webhook(&service.wait_lock(), &payload.webhook).unwrap();
 
     let payload_component = json::object! {
         id: 349329185,
         type: 10,
         content: payload.content.as_str()
     };
-    
-    let alert_payload: json::JsonValue = json::object!{
-            content: "",
-            tts: false,
-            flags: 32768,
-            embeds: [],
-            components: [
-                payload_component
-            ],
-            actions: {}
-        };
-    
-    if let Err(e) = updater::http_post_new_webhook(
-        &alert, &alert_payload.to_string()).await {
-            warn!("POST alert failed for webhook {} with error code: {e}",
-            &payload.webhook
-            );
-            return StatusCode::INTERNAL_SERVER_ERROR
-        }
+
+    let alert_payload: json::JsonValue = json::object! {
+        content: "",
+        tts: false,
+        flags: 32768,
+        embeds: [],
+        components: [
+            payload_component
+        ],
+        actions: {}
+    };
+
+    if let Err(e) = updater::http_post_new_webhook(&alert, alert_payload.to_string()).await {
+        warn!(
+            "POST alert failed for webhook {} with error code: {e}",
+            payload.webhook
+        );
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
 
     StatusCode::OK
 }
