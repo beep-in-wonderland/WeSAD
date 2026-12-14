@@ -9,8 +9,8 @@ use std::fs::File;
 
 use crate::errors;
 use crate::logging::*;
+use crate::path::{Path, PathBuf};
 use crate::sqlite::{self, Connection};
-use crate::{Path, PathBuf};
 
 pub const TAB_WEBHOOKS: &str = "webhooks";
 pub const COL_WEBHOOK_NAME: &str = "webhook";

@@ -7,6 +7,7 @@ use crate::logging::*;
 
 use crate::errors::Error::*;
 use crate::fancy_regex::{Captures, Regex};
+use crate::path::{Path, PathBuf};
 use crate::webhook::WriteToTags;
 use crate::webhook::WriteToWebhooks;
 
