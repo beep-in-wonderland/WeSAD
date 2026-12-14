@@ -1,8 +1,9 @@
 use super::*;
 
+use crate::Display;
 use crate::serde::Deserialize;
 
-mod router;
+pub(crate) mod router;
 
 // TODO Implement a "key" for API updates so that webhook name is not enough
 // to override database entries

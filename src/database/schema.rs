@@ -25,7 +25,7 @@ pub(super) fn init_db_from_existing(db_path: &PathBuf) -> Result<Connection, err
 }
 
 pub(super) fn init_db_from_fresh(db_path: &PathBuf) -> Result<Connection, errors::Error> {
-    let _ = File::create_new(db_path).unwrap();
+    let _ = std::fs::File::create_new(db_path).unwrap();
     let connection = sqlite::Connection::open(db_path).unwrap();
 
     create_webhook_parent_table(&connection)?;

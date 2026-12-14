@@ -2,11 +2,6 @@ pub mod read;
 mod schema;
 pub mod write;
 
-#[cfg(test)]
-mod tests;
-
-use std::fs::File;
-
 use crate::errors;
 use crate::logging::*;
 use crate::path::{Path, PathBuf};

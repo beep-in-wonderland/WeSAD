@@ -1,22 +1,17 @@
-use super::*;
-
 use crate::io;
 use crate::thread;
 
-use crate::logging::{debug, error, info, warn};
+use crate::logging::{self, debug, error, info, warn};
 use crate::webhook;
-use crate::{Arc, Mutex};
+use crate::{Arc, Mutex, MutexGuard};
 use crate::{database, errors};
 
 pub(super) mod listener;
 pub(super) mod updater;
 
-#[cfg(test)]
-mod tests;
-
 pub(super) enum ThreadHandle<T> {
-    Updater(JoinHandle<T>),
-    Listener(JoinHandle<T>),
+    Updater(thread::JoinHandle<T>),
+    Listener(thread::JoinHandle<T>),
 }
 
 impl ThreadHandle<Result<(), errors::Error>> {

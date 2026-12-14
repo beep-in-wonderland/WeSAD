@@ -7,7 +7,7 @@ pub(super) fn router(service: Arc<Service>) -> axum::Router<Arc<Service>> {
 }
 
 async fn post_alert(
-    State(service): State<Arc<service::Service>>,
+    State(service): State<Arc<Service>>,
     Path(webhook): Path<String>,
     Json(payload): Json<AlertUpdate>,
 ) -> StatusCode {

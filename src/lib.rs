@@ -3,11 +3,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 use std::fs::{File, read_dir};
 use std::io::{Read, Write};
-use std::ops::Not;
 use std::path;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::thread::{self, JoinHandle};
+use std::thread;
 use webhook::WebhookDescriptor;
 
 // all crates for the project
@@ -29,3 +28,6 @@ pub mod io;
 pub mod logging;
 pub mod service;
 mod webhook;
+
+#[cfg(test)]
+mod tests;
