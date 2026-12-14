@@ -1,18 +1,19 @@
 use super::*;
 use std::fmt;
-use std::ops::Add;
+use std::ops::{Add, Deref};
 
 pub(crate) trait WriteToWebhooks {
     /// Writes the webhook into the database, updating in-place if it already
     /// exists.
-    fn write_to_webhooks_table(&self, session: &database::Session)
-        -> Result<(), errors::Error>;
+    fn write_to_webhooks_table(&self, session: &database::Session) -> Result<(), errors::Error>;
 }
 
 pub(crate) trait WriteToTags {
     fn write_to_tags_table(
-        &self, tags: &Vec<String>, session: &database::Session
-    )-> Result<(), errors::Error>;
+        &self,
+        tags: &[String],
+        session: &database::Session,
+    ) -> Result<(), errors::Error>;
 }
 
 pub(crate) trait WebhookDescriptor {
@@ -24,12 +25,12 @@ pub(crate) trait WebhookDescriptor {
 
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct StatusDescriptor {
-    pub name: String,
-    pub url: String,
-    pub path: String,
-    pub period: webhook::Period,
-    pub last: Option<i64>,
-    pub msg_id: Option<String>,
+    name: String,
+    url: String,
+    path: String,
+    period: webhook::Period,
+    last: Option<i64>,
+    msg_id: Option<String>,
 }
 
 impl StatusDescriptor {
@@ -42,7 +43,39 @@ impl StatusDescriptor {
     }
 }
 
-impl WebhookDescriptor for StatusDescriptor{
+impl StatusDescriptor {
+    pub fn new(
+        name: String,
+        url: String,
+        path: String,
+        period: Period,
+        last: Option<i64>,
+        msg_id: Option<String>,
+    ) -> Self {
+        StatusDescriptor {
+            name,
+            url,
+            path,
+            period,
+            last,
+            msg_id,
+        }
+    }
+
+    pub fn get_period(&self) -> &Period {
+        &self.period
+    }
+
+    pub fn get_last(&self) -> &Option<i64> {
+        &self.last
+    }
+
+    pub fn get_msgid(&self) -> &Option<String> {
+        &self.msg_id
+    }
+}
+
+impl WebhookDescriptor for StatusDescriptor {
     fn get_name(&self) -> &String {
         &self.name
     }
@@ -53,7 +86,7 @@ impl WebhookDescriptor for StatusDescriptor{
 
     fn get_url(&self) -> &String {
         &self.url
-    }    
+    }
 
     fn get_type(&self) -> WebhookType {
         WebhookType::Status
@@ -62,9 +95,15 @@ impl WebhookDescriptor for StatusDescriptor{
 
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct AlertDescriptor {
-    pub name: String,
-    pub url: String,
-    pub path: String,
+    name: String,
+    url: String,
+    path: String,
+}
+
+impl AlertDescriptor {
+    pub fn new(name: String, url: String, path: String) -> Self {
+        AlertDescriptor { name, url, path }
+    }
 }
 
 impl WebhookDescriptor for AlertDescriptor {
@@ -84,7 +123,6 @@ impl WebhookDescriptor for AlertDescriptor {
         WebhookType::Alert
     }
 }
-
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum WebhookType {
@@ -139,7 +177,7 @@ impl Period {
         }
     }
 
-    pub(super) fn from_type_value(increment: &String, val: i64) -> Self {
+    pub(super) fn from_type_value(increment: &str, val: i64) -> Self {
         match increment.to_lowercase().trim() {
             "milliseconds" => Period::from_millis(val),
             "seconds" => Period::from_secs(val),
@@ -154,9 +192,16 @@ impl Period {
     }
 }
 
+impl Deref for Period {
+    type Target = i64;
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
 impl From<i64> for Period {
     fn from(value: i64) -> Self {
-        Self { value: value }
+        Self { value }
     }
 }
 
@@ -172,7 +217,6 @@ impl Display for Period {
         write!(f, "{}", self.value)
     }
 }
-
 impl PartialEq for Period {
     fn eq(&self, y: &Period) -> bool {
         self.value == y.value

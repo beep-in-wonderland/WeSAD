@@ -3,23 +3,23 @@ use crate::webhook;
 
 use super::*;
 
-pub fn webhook_by_name(session: &Session, name: &String) -> Option<usize> {
+pub fn webhook_by_name(session: &Session, name: &str) -> Option<usize> {
     let query: &str = "SELECT id FROM webhooks WHERE webhook=:name LIMIT 1";
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind((":name", name.as_str())).unwrap();
+    statement.bind((":name", name)).unwrap();
     statement.next().expect("Single execution query");
     statement
         .read::<String, usize>(0)
         .map_or(None, |s| Some(s.parse::<usize>().unwrap()))
 }
 
-pub fn tag_by_name(session: &Session, name: &String, tag: &String) -> Option<String> {
+pub fn tag_by_name(session: &Session, name: &str, tag: &str) -> Option<String> {
     let query: &str = "SELECT id FROM tags WHERE webhook=? AND tag=? LIMIT 1";
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind((1, name.as_str())).unwrap();
-    statement.bind((2, tag.as_str())).unwrap();
+    statement.bind((1, name)).unwrap();
+    statement.bind((2, tag)).unwrap();
     statement.next().unwrap();
     statement
         .read::<String, usize>(0)
@@ -28,7 +28,7 @@ pub fn tag_by_name(session: &Session, name: &String, tag: &String) -> Option<Str
 
 pub fn all_tags_by_webhook_name(
     session: &Session,
-    name: &String,
+    name: &str,
 ) -> Result<HashMap<String, String>, errors::Error> {
     let mut result: HashMap<String, String> = HashMap::new();
 
@@ -37,7 +37,7 @@ pub fn all_tags_by_webhook_name(
     );
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind((1, name.as_str())).unwrap();
+    statement.bind((1, name)).unwrap();
 
     while let sqlite::State::Row = statement.next()? {
         let k = statement.read::<String, usize>(0)?;
@@ -49,8 +49,7 @@ pub fn all_tags_by_webhook_name(
     Ok(result)
 }
 
-pub fn status_webhooks(session: &Session) 
--> Result<Vec<webhook::StatusDescriptor>, errors::Error> {
+pub fn status_webhooks(session: &Session) -> Result<Vec<webhook::StatusDescriptor>, errors::Error> {
     let mut result = Vec::new();
     let query: String = format!(
         "
@@ -84,23 +83,24 @@ pub fn status_webhooks(session: &Session)
         let msg_id = statement.read::<String, _>(COL_MESSAGE_ID)?;
 
         let last_i64 = last.parse::<i64>().expect(errors::WEBHOOK_LAST);
-        
-        result.push(webhook::StatusDescriptor {
+
+        result.push(webhook::StatusDescriptor::new(
             name,
             url,
             path,
-            period: period.into(),
-            last: Some(last_i64),
-            msg_id: Some(msg_id),
-        })
+            period.into(),
+            Some(last_i64),
+            Some(msg_id),
+        ))
     }
 
     Ok(result)
 }
 
-pub fn alert_webhook(session: &Session, name: &String) 
--> Result<webhook::AlertDescriptor, errors::Error> {
-    
+pub fn alert_webhook(
+    session: &Session,
+    name: &str,
+) -> Result<webhook::AlertDescriptor, errors::Error> {
     let query: String = format!(
         "
         SELECT
@@ -118,19 +118,41 @@ pub fn alert_webhook(session: &Session, name: &String)
         "
     );
 
-    
     let mut statement = session.connection.prepare(query)?;
-    statement.bind((":name", name.as_str()))?;
+    statement.bind((":name", name))?;
     statement.next().expect("Single execution query");
-    
+
     let name = statement.read::<String, _>(COL_WEBHOOK_NAME)?;
     let url = statement.read::<String, _>(COL_WEBHOOK_URL)?;
     let path = statement.read::<String, _>(COL_PATH)?;
 
-    Ok(webhook::AlertDescriptor {
-        name,
-        url,
-        path,
-    })
+    Ok(webhook::AlertDescriptor::new(name, url, path))
+}
 
+// Debugging tool
+pub(crate) fn print_all_tags(session: &Session) -> Result<(), errors::Error> {
+    let query = format!(
+        "
+        SELECT
+            {COL_WEBHOOK_NAME},
+            {COL_WEBHOOK_TAG},
+            {COL_WEBHOOK_TAG_VALUE},
+            {COL_ORPHANED}
+        FROM
+            {TAB_TAGS};
+        "
+    );
+
+    let mut statement = session.connection.prepare(query)?;
+
+    while let sqlite::State::Row = statement.next()? {
+        let webhook = statement.read::<String, _>(COL_WEBHOOK_NAME)?;
+        let tag = statement.read::<String, _>(COL_WEBHOOK_TAG)?;
+        let value = statement.read::<String, _>(COL_WEBHOOK_TAG_VALUE)?;
+        let orphan = statement.read::<String, _>(COL_ORPHANED)?;
+
+        debug!("{} - {} - {} - {}", webhook, tag, value, orphan);
+    }
+
+    Ok(())
 }

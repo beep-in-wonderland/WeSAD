@@ -9,8 +9,8 @@ use std::fs::File;
 
 use crate::errors;
 use crate::logging::*;
+use crate::path::{Path, PathBuf};
 use crate::sqlite::{self, Connection};
-use crate::{Path, PathBuf};
 
 pub const TAB_WEBHOOKS: &str = "webhooks";
 pub const COL_WEBHOOK_NAME: &str = "webhook";
@@ -35,7 +35,7 @@ impl Session {
     /// function does not perform any validation on the database contents. It only
     /// establishes the connection and returns the object through which the database
     /// can be accessed.
-    pub(super) fn init(persist_dir: &PathBuf) -> Result<Self, errors::Error> {
+    pub(super) fn init(persist_dir: &Path) -> Result<Self, errors::Error> {
         let db_path: &PathBuf = &persist_dir.join("wesad.db");
         let connection = Session::open_db_at_path(db_path)?;
 

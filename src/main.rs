@@ -21,7 +21,7 @@ HTTP request or this crate's client API. Please visit the github page for more
 information (https://github.com/beep-in-wonderland/WeSAD).
 "#;
 
-// Public struct to hold all args passed during CLI initialization 
+// Public struct to hold all args passed during CLI initialization
 // of the service.
 pub struct CLIArgs {
     log_level: Level,
@@ -39,8 +39,8 @@ impl Default for CLIArgs {
     }
 }
 
-fn main() -> () {
-    // Allow the CLI args to be mutable in case these require adjustment during 
+fn main() {
+    // Allow the CLI args to be mutable in case these require adjustment during
     // runtime via user input.
     let cli_args = parse_cli_args().unwrap();
 
@@ -74,13 +74,13 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
         match args[i].as_str() {
             "-l" | "--log-level" => {
                 if i < args.len() {
-                    cli_args.log_level = log::Level::from_str(&args[i + 1])
-                        .expect("Error - Invalid Log Level. Please select from \
+                    cli_args.log_level = log::Level::from_str(&args[i + 1]).expect(
+                        "Error - Invalid Log Level. Please select from \
                             ERROR, WARN, INFO, DEBUG",
                     );
                 }
-            },
-            
+            }
+
             "-i" | "--init" => cli_args.init_only = true,
 
             "-h" | "--help" => cli_args.help = true,
@@ -91,6 +91,6 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
     Ok(cli_args)
 }
 
-fn print_help_text() -> () {
+fn print_help_text() {
     println!("{HELP_TEXT}");
 }

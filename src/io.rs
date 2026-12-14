@@ -6,12 +6,10 @@ use crate::json::{self, JsonValue, object};
 use crate::logging::*;
 
 use crate::errors::Error::*;
-use crate::fancy_regex::{
-    Regex,
-    Captures,
-};
-use crate::webhook::WriteToWebhooks;
+use crate::fancy_regex::{Captures, Regex};
+use crate::path::{Path, PathBuf};
 use crate::webhook::WriteToTags;
+use crate::webhook::WriteToWebhooks;
 
 pub const ETC_PATH_DEV: &str = "dev/etc/";
 pub const LOG_PATH_DEV: &str = "dev/log/";
@@ -43,16 +41,12 @@ pub(super) struct RuntimeConfig {
 }
 
 impl RuntimeConfig {
-    pub(super) fn new(paths: &io::ProgramPaths) -> Self {
-        let json_str = io::open_as_string(
-            &paths.get_etc().to_str().unwrap().to_string(),
-            &"wesad".to_string(),
-            &".conf".to_string(),
-        )
-        .unwrap_or(
-            // If the file wasn't found, generate an empty json str so defaults get populated
-            "{\"never gonna\" : \"give you up\"}".to_string(),
-        );
+    pub(super) fn new(paths: &ProgramPaths) -> Self {
+        let json_str = open_as_string(paths.get_etc().to_str().unwrap(), "wesad", ".conf")
+            .unwrap_or(
+                // If the file wasn't found, generate an empty json str so defaults get populated
+                "{\"never gonna\" : \"give you up\"}".to_string(),
+            );
 
         let config =
             json::parse(json_str.as_str()).expect("Either config was found or blank was generated");
@@ -88,7 +82,7 @@ impl RuntimeConfig {
                 .to_string();
             }
         }
-        return target.to_string();
+        target.to_string()
     }
 }
 
@@ -146,33 +140,33 @@ impl ProgramPaths {
         let log = dirs.state_dir().unwrap().to_path_buf();
         let persist = dirs.data_dir().to_path_buf();
 
-        std::fs::create_dir_all(&etc.join("webhooks.d"))?;
+        std::fs::create_dir_all(etc.join("webhooks.d"))?;
         info!(
             "Config directory: {}",
-            &etc.to_str()
+            etc.to_str()
                 .expect("Should have panicked above if this was not usable.")
         );
 
         std::fs::create_dir_all(&log)?;
         info!(
             "Logs directory: {}",
-            &log.to_str()
+            log.to_str()
                 .expect("Should have panicked above if this was not usable.")
         );
 
         std::fs::create_dir_all(&persist)?;
 
-        match std::fs::File::create_new(&etc.join("wesad.status")) {
+        match std::fs::File::create_new(etc.join("wesad.status")) {
             Ok(mut file) => {
                 info!(
                     "Generated new wesad.status in {}",
-                    &etc.clone().into_string().unwrap()
+                    etc.clone().into_string().unwrap()
                 );
                 let _ = file.write(config_defaults_as_str().as_bytes());
             }
             Err(_) => info!(
                 "Found wesad.status at {}",
-                &etc.clone().into_string().unwrap()
+                etc.clone().into_string().unwrap()
             ),
         }
 
@@ -180,11 +174,7 @@ impl ProgramPaths {
     }
 }
 
-pub(super) fn open_as_string(
-    path: &String,
-    name: &String,
-    ext: &str,
-) -> Result<String, errors::Error> {
+pub(super) fn open_as_string(path: &str, name: &str, ext: &str) -> Result<String, errors::Error> {
     // Combine the path and name into a single PathBuf
     let path_full: &PathBuf = &PathBuf::from(path).join(format!("{}{}", name, ext));
 
@@ -198,10 +188,7 @@ pub(super) fn open_as_string(
     Ok(str_buf)
 }
 
-fn parser_status_tags(
-    path: &String,
-    name: &String,
-) -> Result<Vec<String>, errors::Error> {
+fn parser_status_tags(path: &str, name: &str) -> Result<Vec<String>, errors::Error> {
     let mut tags = Vec::new();
 
     // Open the json template embed file
@@ -226,20 +213,16 @@ fn config_defaults_as_str() -> String {
     config.pretty(4)
 }
 
-pub(crate) fn webhooks_parse_all_configs(
-    service: &service::Service,
-) -> Result<(), errors::Error> {
-
+pub(crate) fn webhooks_parse_all_configs(service: &service::Service) -> Result<(), errors::Error> {
     debug!("Starting webhook parse:");
 
     // Get iterator of all available config files
-    let webhook_paths = parser_get_config_list(&service.get_paths().get_etc())?;
+    let webhook_paths = parser_get_config_list(service.get_paths().get_etc())?;
 
     // Prep regex object for capturing names & extensions of config files
     let re = Regex::new(io::REGEX_CONF)?;
 
     for webhook_path in webhook_paths {
-        
         let path_string = match webhook_path.into_string() {
             Ok(s) => s,
             Err(buf) => {
@@ -251,85 +234,93 @@ pub(crate) fn webhooks_parse_all_configs(
         let captures = re.captures(&path_string)?;
 
         if captures.is_none() {
-            continue
+            continue;
         }
 
-        let (file_path, file_name, file_ext) = 
-            parser_extract_regex_captures(&captures);
-        
+        let (file_path, file_name, file_ext) = parser_extract_regex_captures(&captures);
+
         // Match on the third capture group, the extension
         match file_ext.as_str() {
-            ".alert" => parser_alert_config(&service, &file_path, &file_name),
-            ".status" => parser_status_config(&service, &file_path, &file_name),
-            _ => unreachable!("Regex capture should only allow above options")
+            ".alert" => parser_alert_config(service, &file_path, &file_name),
+            ".status" => parser_status_config(service, &file_path, &file_name),
+            _ => unreachable!("Regex capture should only allow above options"),
         }?;
-        
     }
 
     Ok(())
 }
 
-fn parser_get_config_list(path: &PathBuf) 
--> Result<Vec<PathBuf>, std::io::Error> {
+fn parser_get_config_list(path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
     // Get iterator of all available config files
     let webhooks_dir = &path.join(io::ETC_PATH_WEBHOOKS);
-    
+
     // read_dir iterator contains ReadDir objects
     read_dir(webhooks_dir).map(|dir| {
         // each ReadDir object has entries for contained objects
-        dir.map(|entry|{
+        dir.map(|entry| {
             entry.unwrap().path() // convert entry to PathBuf
-        }).collect::<Vec<PathBuf>>() // collect PathBufs to a Vec
+        })
+        .collect::<Vec<PathBuf>>() // collect PathBufs to a Vec
     })
 }
 
-fn parser_extract_regex_captures(captures: &Option<Captures<String>>) 
--> (String, String, String) {
+fn parser_extract_regex_captures(captures: &Option<Captures<String>>) -> (String, String, String) {
+    let path: String = captures
+        .as_ref()
+        .expect("None should not be possible after .is_none() check")
+        .get(1)
+        .expect("Regex pattern had three requried match groups")
+        .as_str()
+        .to_string();
 
-    let path: String = captures.as_ref()
+    let name: String = captures
+        .as_ref()
         .expect("None should not be possible after .is_none() check")
-        .get(1).expect("Regex pattern had three requried match groups")
-        .as_str().to_string();
-    
-    let name: String = captures.as_ref()
-        .expect("None should not be possible after .is_none() check")
-        .get(2).expect("Regex pattern had three requried match groups")
-        .as_str().to_string();
+        .get(2)
+        .expect("Regex pattern had three requried match groups")
+        .as_str()
+        .to_string();
 
-    let ext: String = captures.as_ref()
+    let ext: String = captures
+        .as_ref()
         .expect("None should not be possible after .is_none() check")
-        .get(3).expect("Regex pattern had three requried match groups")
-        .as_str().to_string();
+        .get(3)
+        .expect("Regex pattern had three requried match groups")
+        .as_str()
+        .to_string();
 
     (path, name, ext)
 }
 
-fn parser_alert_config(service: &service::Service, path: &String, name: &String)
--> Result<(), errors::Error> {
-
+fn parser_alert_config(
+    service: &service::Service,
+    path: &str,
+    name: &str,
+) -> Result<(), errors::Error> {
     let conf_str: &String = &open_as_string(path, name, ".alert")?;
 
     let conf_json = json::parse(conf_str)?;
-    
-    parser_validate_config(&conf_json, &name)?;
-    
-    let alert = webhook::AlertDescriptor {
-        name: name.clone(),
-        url: conf_json["url"].to_string(),
-        path: path.clone(),
-    };
+
+    parser_validate_config(&conf_json, name)?;
+
+    let alert = webhook::AlertDescriptor::new(
+        name.to_string(),
+        conf_json["url"].to_string(),
+        path.to_string(),
+    );
 
     alert.write_to_webhooks_table(&service.wait_lock())
 }
 
 fn parser_status_config(
-service: &service::Service, path: &String, name: &String
-)-> Result<(), errors::Error> {
-
-    let conf_str: &String = &open_as_string(&path, &name, ".status")?;
+    service: &service::Service,
+    path: &str,
+    name: &str,
+) -> Result<(), errors::Error> {
+    let conf_str: &String = &open_as_string(path, name, ".status")?;
     let conf_json = json::parse(conf_str)?;
-    
-    parser_validate_config(&conf_json, &name)?;
+
+    parser_validate_config(&conf_json, name)?;
 
     // Check if a message_id was provided in the config
     let msg_id = if conf_json["msg_id"].is_null() {
@@ -339,63 +330,59 @@ service: &service::Service, path: &String, name: &String
     };
 
     let period = webhook::Period::from_type_value(
-        &conf_json["interval"].to_string(), 
-        conf_json["period"].as_i64().unwrap());
-    
-    let status = webhook::StatusDescriptor {
-        name: name.clone(),
-        url: conf_json["url"].to_string(),
-        path: path.clone(),
+        &conf_json["interval"].to_string(),
+        conf_json["period"].as_i64().unwrap(),
+    );
+
+    let status = webhook::StatusDescriptor::new(
+        name.to_string(),
+        conf_json["url"].to_string(),
+        path.to_string(),
         period,
-        last: None,
+        None,
         msg_id,
-    };
+    );
 
     // Find all the tags in the associated .tags file
-    let tags = parser_status_tags(&path, &name)?;
-    
+    let tags = parser_status_tags(path, name)?;
+
     status.write_to_webhooks_table(&service.wait_lock())?;
     status.write_to_tags_table(&tags, &service.wait_lock())?;
-    
+
     Ok(())
 }
 
-
-fn parser_validate_config(
-    json_data: &JsonValue, name: &String
-) -> Result<(), errors::Error> {
+fn parser_validate_config(json_data: &JsonValue, name: &str) -> Result<(), errors::Error> {
     if json_data["url"].is_string() {
     } else {
-        ConfigErr(format!("{}.status: invalid webhook url.", &name));
+        ConfigErr(format!("{}.status: invalid webhook url.", name));
     }
 
     if json_data["type"].is_string() {
     } else {
         ConfigErr(format!(
             "{}.status: invalid webhook type. Choose \"status\" or \"alert\".",
-            &name
+            name
         ));
     }
 
-    if let Ok(webhook::WebhookType::Alert) = 
-        webhook::WebhookType::from_str(&json_data["type"].to_string()) {
-
-            return Ok(()) // Other checks are status-specific
-
+    if let Ok(webhook::WebhookType::Alert) =
+        webhook::WebhookType::from_str(&json_data["type"].to_string())
+    {
+        return Ok(()); // Other checks are status-specific
     } else {
         ConfigErr(format!(
             "{}.status: invalid webhook type. Choose \"status\" or \"alert\".",
-            &name
+            name
         ));
     }
-        
 
     if json_data["interval"].is_string() {
     } else {
         ConfigErr(format!(
             "{}.status: invalid webhook interval type. Choose 'seconds', \
             'minutes', or 'hours'.",
-            &name
+            name
         ));
     }
 
@@ -403,10 +390,9 @@ fn parser_validate_config(
     } else {
         ConfigErr(format!(
             "{}.status: invalid webhook interval value. Choose an integer.",
-            &name
+            name
         ));
     }
 
     Ok(())
 }
-

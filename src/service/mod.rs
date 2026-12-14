@@ -47,12 +47,11 @@ pub struct Service {
 }
 
 impl Service {
-
     pub fn get_paths(&self) -> &io::ProgramPaths {
         &self.paths
     }
-    
-    /// Initialization function of the daemon only requires that the paths be 
+
+    /// Initialization function of the daemon only requires that the paths be
     /// specified for this runtime.
     pub fn new(log_level: &logging::Level) -> Result<Self, errors::Error> {
         let paths = io::ProgramPaths::build_paths();
@@ -61,7 +60,7 @@ impl Service {
         logging::init_logger(log_level);
 
         // Initialize persistent local db.
-        let session = database::Session::init(&paths.get_persist())
+        let session = database::Session::init(paths.get_persist())
             .expect("An unexpected error occurred initializing the database.");
 
         let config = io::RuntimeConfig::new(&paths);
@@ -75,16 +74,16 @@ impl Service {
 
     pub fn run(&mut self) -> Result<(), errors::Error> {
         // Read configs and store data in db
-        if let Err(e) = io::webhooks_parse_all_configs(
-            &self
-        ) {
+        if let Err(e) = io::webhooks_parse_all_configs(self) {
             error!(
-                "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
+                "Error occurred reading webhook configs. Consider investigating\
+                and restarting the daemon: {e}"
             );
         }
 
         // Lock the session mutex and drop all orphaned values
         let session = self.session.lock().expect("poisoned");
+        database::read::print_all_tags(&session)?;
         database::write::drop_orphaned_values(&session)?;
         drop(session);
 
@@ -98,7 +97,8 @@ impl Service {
     pub fn reload_configs(&self) -> Result<(), errors::Error> {
         if let Err(e) = self.parse_all_configs() {
             error!(
-                "Error occurred reading webhook configs. Consider investigating and restarting the daemon: {e}"
+                "Error occurred reading webhook configs. Consider investigating\
+                and restarting the daemon: {e}"
             );
         };
 
@@ -117,10 +117,10 @@ impl Service {
         }
     }
 
-    fn parse_all_configs(&self) -> Result<(), errors::Error>{
-        io::webhooks_parse_all_configs(&self)
+    fn parse_all_configs(&self) -> Result<(), errors::Error> {
+        io::webhooks_parse_all_configs(self)
     }
-    
+
     fn get_runtime_threads(
         &self,
     ) -> Result<
@@ -133,13 +133,11 @@ impl Service {
         // Spawns a thread to continuously update webhooks with current database
         //  values
         let updater_handle =
-            updater::run(self.clone())
-                .expect("Program does nothing if this fails");
+            updater::run(self.clone()).expect("Program does nothing if this fails");
 
         // Spawns a thread to continuously listen for & execute database updates
         let listener_handle =
-            listener::run(self.clone())
-                .expect("Program does nothing if this fails");
+            listener::run(self.clone()).expect("Program does nothing if this fails");
 
         Ok((updater_handle, listener_handle))
     }
@@ -150,26 +148,30 @@ impl Service {
         listener: &mut ThreadHandle<Result<(), errors::Error>>,
     ) -> Result<(), errors::Error> {
         loop {
-            // Check if either handle has finished executing, which should only 
+            // Check if either handle has finished executing, which should only
             // happen on a thread-unrecoverable error.
             if updater.is_finished() {
-                warn!("Updater loop failed unexpectedly. Attempting to \
-                    restart...");
+                warn!(
+                    "Updater loop failed unexpectedly. Attempting to \
+                    restart..."
+                );
 
-                (*updater, *listener) = self
-                    .recover_from_thread_failure()
-                    .expect("Fatal - It is not possible to recover from the \
-                        current state.");
+                (*updater, *listener) = self.recover_from_thread_failure().expect(
+                    "Fatal - It is not possible to recover from the \
+                        current state.",
+                );
             }
 
             if listener.is_finished() {
-                warn!("HTTP listener failed unexpectedly. Attempting to \
-                    restart...");
+                warn!(
+                    "HTTP listener failed unexpectedly. Attempting to \
+                    restart..."
+                );
 
-                (*updater, *listener) = self
-                    .recover_from_thread_failure()
-                    .expect("Fatal - It is not possible to recover from the \
-                        current state.");
+                (*updater, *listener) = self.recover_from_thread_failure().expect(
+                    "Fatal - It is not possible to recover from the \
+                        current state.",
+                );
             }
 
             if self.session.is_poisoned() {
@@ -186,20 +188,20 @@ impl Service {
 
     fn recover_poisoned_mutex(&self) -> Result<(), errors::Error> {
         if let Err(poison) = self.session.lock() {
-            match database::Session::init(&self.paths.get_persist()) {
+            match database::Session::init(self.paths.get_persist()) {
                 Ok(session) => {
                     *(poison.into_inner()) = session;
                     self.session.clear_poison();
                     Ok(())
-                },
-                Err(e) => Err(e)
+                }
+                Err(e) => Err(e),
             }
         } else {
             // Poison wasn't real?
             unreachable!()
         }
     }
-    
+
     fn recover_from_thread_failure(
         &mut self,
     ) -> Result<
@@ -210,12 +212,12 @@ impl Service {
         errors::Error,
     > {
         // Get a new clean session object
-        let session = database::Session::init(&self.paths.get_persist())
+        let session = database::Session::init(self.paths.get_persist())
             .expect("Database could not be opened. Exiting.");
 
         // Put it into a new Arc<Mutex<>> and then send it into the daemon object
         self.session = Arc::new(Mutex::new(session));
 
         self.get_runtime_threads()
-    }    
+    }
 }

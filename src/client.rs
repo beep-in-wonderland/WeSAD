@@ -28,7 +28,7 @@ impl Client {
         S: Into<String> + Clone,
     {
         let endpoint_string: String = endpoint.clone().into();
-        
+
         match Client::validate_wesad_listener(&endpoint_string) {
             Ok(_) => Ok(Client {
                 endpoint: endpoint_string,
@@ -41,8 +41,7 @@ impl Client {
         }
     }
 
-    pub fn send_tags<S: Into<String>>(&self, webhook: S, tags: Vec<service::listener::TagValue>)
-    {
+    pub fn send_tags<S: Into<String>>(&self, webhook: S, tags: Vec<service::listener::TagValue>) {
         let mut json = Client::build_json_status_template(webhook.into());
         json["content"] = json::array![];
 
@@ -50,7 +49,7 @@ impl Client {
             let tag = object! {tag : pl.tag, value : pl.value};
             json["content"].push(tag).unwrap();
         }
-        println!("dump: {}", &json.dump());
+        println!("dump: {}", json.dump());
 
         self.send_status_update(json.dump());
     }
@@ -59,11 +58,11 @@ impl Client {
         let mut url = self.endpoint.clone();
         url.push_str("/alert");
 
-        let payload = object!{
+        let payload = object! {
             webhook: webhook.into(),
             content: content.into()
         };
-        
+
         let resp = reqwest::blocking::Client::new()
             .post(url)
             .header("Content-Type", "application/json")
@@ -75,9 +74,9 @@ impl Client {
 
         println!("{}", resp);
     }
-    
+
     fn send_status_update(&self, payload: String) {
-        println!("{}", &payload);
+        println!("{}", payload);
         let mut url = self.endpoint.clone();
         url.push_str("/status");
 
@@ -94,17 +93,15 @@ impl Client {
     }
 
     fn build_json_status_template(webhook: String) -> json::JsonValue {
-        let json = json::object! {
+        json::object! {
             webhook: webhook,
             update_type: "status"
-        };
-
-        return json;
+        }
     }
 
     fn validate_wesad_listener<S>(addr: &S) -> Result<StatusCode, errors::Error>
     where
-        S: Into<String> + Clone
+        S: Into<String> + Clone,
     {
         let mut url: String = addr.clone().into();
         url.push_str("/health");
@@ -113,5 +110,4 @@ impl Client {
 
         Ok(resp.status())
     }
-
 }
