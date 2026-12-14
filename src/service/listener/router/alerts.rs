@@ -1,0 +1,53 @@
+use super::*;
+
+pub(super) fn router(service: Arc<Service>) -> axum::Router<Arc<Service>> {
+    axum::Router::new()
+        .route("/{webhook}", post(post_alert))
+        .with_state(Arc::clone(&service))
+}
+
+async fn post_alert(
+    State(service): State<Arc<service::Service>>,
+    Json(payload): Json<AlertUpdate>,
+) -> StatusCode {
+    info!(
+        "POST alert received to HTTP listener for webhook: {}",
+        payload.webhook
+    );
+
+    // TODO: Add a "raw" flag that allows the client to specify whether this
+    // post should simply put 'content' into a regular Discord text message,
+    // or,
+    // If the 'content' of the POST is a fully-formatted Discord embed
+    //
+    // Current implementation is a regular Discord text message.
+
+    let alert = database::read::alert_webhook(&service.wait_lock(), &payload.webhook).unwrap();
+
+    let payload_component = json::object! {
+        id: 349329185,
+        type: 10,
+        content: payload.content.as_str()
+    };
+
+    let alert_payload: json::JsonValue = json::object! {
+        content: "",
+        tts: false,
+        flags: 32768,
+        embeds: [],
+        components: [
+            payload_component
+        ],
+        actions: {}
+    };
+
+    if let Err(e) = updater::http_post_new_webhook(&alert, alert_payload.to_string()).await {
+        warn!(
+            "POST alert failed for webhook {} with error code: {e}",
+            payload.webhook
+        );
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
+
+    StatusCode::OK
+}

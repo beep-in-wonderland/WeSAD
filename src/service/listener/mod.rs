@@ -1,5 +1,3 @@
-use std::fmt::Write;
-
 use super::*;
 
 use crate::axum::{
@@ -9,10 +7,25 @@ use crate::axum::{
 };
 use crate::serde::Deserialize;
 
+mod router;
+
+// TODO Implement a "key" for API updates so that webhook name is not enough
+// to override database entries
+
 #[derive(Deserialize)]
-struct StatusUpdate {
+pub(crate) struct StatusUpdate {
     webhook: String,
     content: Vec<TagValue>,
+}
+
+impl StatusUpdate {
+    pub(crate) fn get_webhook(&self) -> &String {
+        &self.webhook
+    }
+
+    pub(crate) fn get_content(&self) -> &Vec<TagValue> {
+        &self.content
+    }
 }
 
 #[derive(Deserialize)]
@@ -61,21 +74,37 @@ pub(super) fn run(
     service: crate::service::Service,
 ) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
     Ok(ThreadHandle::Listener(thread::spawn(move || {
-        listen_http(service)
+        build_webserver(service)
     })))
 }
 
-fn listen_http(service: crate::service::Service) -> Result<(), errors::Error> {
+fn build_webserver(service: crate::service::Service) -> Result<(), errors::Error> {
+    // Start a tokio runtime on a single thread
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("Failed to build listener runtime");
 
+    // Create an Arc for sharing across endpoints
+    let service = Arc::new(service);
+
+    // Make the axum router
+
+    let target_ip = format!(
+        "{}:{}",
+        service.runtime_config.listener_addr, service.runtime_config.listener_port
+    );
+
     loop {
         // Continuously try and listen on the provided address.
-        if let Err(e) = rt.block_on(build_listener(&service)) {
-            error!("HTTP listener failed: {e}");
-        }
+        rt.block_on(async {
+            let listener = tokio::net::TcpListener::bind(&target_ip).await.unwrap();
+            let router = router::new(Arc::clone(&service)).with_state(Arc::clone(&service));
+
+            if let Err(e) = axum::serve(listener, router).await {
+                warn!("Axum webserver failed with error {e}")
+            }
+        });
 
         // Only try and restart once per second.
         thread::sleep(std::time::Duration::from_secs(1));
@@ -85,7 +114,7 @@ fn listen_http(service: crate::service::Service) -> Result<(), errors::Error> {
     }
 }
 
-async fn build_listener(service: &Service) -> Result<(), errors::Error> {
+async fn build_listener(service: Arc<Service>) -> Result<(), errors::Error> {
     let target_ip = format!(
         "{}:{}",
         service.runtime_config.listener_addr, service.runtime_config.listener_port
@@ -93,19 +122,16 @@ async fn build_listener(service: &Service) -> Result<(), errors::Error> {
 
     let app: axum::Router = axum::Router::new()
         // POST paths
-        //              /status - Tag updates
-        .route("/status", post(post_status))
-        .with_state(service.clone())
         //              /reload - Reload `webhooks.d` configs
         .route("/reload", post(post_reload))
-        .with_state(service.clone())
+        .with_state(Arc::clone(&service))
         //
         .route("/alert", post(post_alert))
-        .with_state(service.clone())
+        .with_state(Arc::clone(&service))
         // GET paths
         //              /health - Simple health check
         .route("/health", get(get_health))
-        .with_state(service.clone());
+        .with_state(Arc::clone(&service));
 
     let listener = tokio::net::TcpListener::bind(target_ip).await?;
     axum::serve(listener, app).await?;
@@ -115,37 +141,7 @@ async fn build_listener(service: &Service) -> Result<(), errors::Error> {
 
 // --------------------------------- Endpoint functions
 
-async fn post_status(
-    State(service): State<service::Service>,
-    Json(payload): Json<StatusUpdate>,
-) -> StatusCode {
-    info!(
-        "POST received to HTTP listener for webhook: {}",
-        payload.webhook
-    );
-
-    let guard = service.wait_lock();
-
-    for pl in &payload.content {
-        if let Err(e) =
-            database::write::update_webhook_tag(&guard, &payload.webhook, &pl.tag, &pl.value)
-        {
-            warn!(
-                "Tag {} : \"{}\" failed to update, error {e}",
-                pl.tag, pl.value
-            )
-        } else {
-            debug!(
-                "Tag value updated successfully: {}: \"{}\"",
-                pl.tag, pl.value
-            );
-        }
-    }
-
-    StatusCode::OK
-}
-
-async fn post_reload(State(service): State<service::Service>) -> StatusCode {
+async fn post_reload(State(service): State<Arc<service::Service>>) -> StatusCode {
     info!("Config reload requested. Processing...");
 
     if let Err(e) = service.reload_configs() {
@@ -156,19 +152,19 @@ async fn post_reload(State(service): State<service::Service>) -> StatusCode {
     StatusCode::OK
 }
 
-async fn get_health(State(service): State<service::Service>) -> StatusCode {
+async fn get_health(State(service): State<Arc<service::Service>>) -> StatusCode {
     let mut buf = String::new();
-    buf.write_str("Health check received - ").unwrap();
+    buf.push_str("Health check received - ");
 
     let _guard = service.wait_lock();
-    buf.write_str("Mutex OK.").unwrap();
+    buf.push_str("Mutex OK.");
     info!("{buf}");
 
     StatusCode::OK
 }
 
 async fn post_alert(
-    State(service): State<service::Service>,
+    State(service): State<Arc<service::Service>>,
     Json(payload): Json<AlertUpdate>,
 ) -> StatusCode {
     info!(
