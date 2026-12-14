@@ -8,6 +8,7 @@ pub(super) fn router(service: Arc<Service>) -> axum::Router<Arc<Service>> {
 
 async fn post_alert(
     State(service): State<Arc<service::Service>>,
+    Path(webhook): Path<String>,
     Json(payload): Json<AlertUpdate>,
 ) -> StatusCode {
     info!(
@@ -22,7 +23,7 @@ async fn post_alert(
     //
     // Current implementation is a regular Discord text message.
 
-    let alert = database::read::alert_webhook(&service.wait_lock(), &payload.webhook).unwrap();
+    let alert = database::read::alert_webhook(&service.wait_lock(), &webhook).unwrap();
 
     let payload_component = json::object! {
         id: 349329185,
