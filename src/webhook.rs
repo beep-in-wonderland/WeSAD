@@ -161,29 +161,29 @@ impl Period {
         Self { value: ms }
     }
 
-    pub(super) fn from_secs(s: i64) -> Self {
+    pub(super) fn from_seconds(s: i64) -> Self {
         Self { value: s * 1000 }
     }
 
-    pub(super) fn from_mins(m: i64) -> Self {
+    pub(super) fn from_minutes(m: i64) -> Self {
         Self {
             value: m * 1000 * 60,
         }
     }
 
-    pub(super) fn from_hrs(h: i64) -> Self {
+    pub(super) fn from_hours(h: i64) -> Self {
         Self {
             value: h * 1000 * 60 * 60,
         }
     }
 
-    pub(super) fn from_type_value(increment: &str, val: i64) -> Self {
+    pub(super) fn from_type_value(increment: &str, val: i64) -> Option<Self> {
         match increment.to_lowercase().trim() {
-            "milliseconds" => Period::from_millis(val),
-            "seconds" => Period::from_secs(val),
-            "minutes" => Period::from_mins(val), // Convert minutes to seconds
-            "hours" => Period::from_hrs(val),    // Convert hours to seconds
-            _ => Period::from_secs(0),
+            "milliseconds" => Some(Period::from_millis(val)),
+            "seconds" => Some(Period::from_seconds(val)),
+            "minutes" => Some(Period::from_minutes(val)), // Convert minutes to seconds
+            "hours" => Some(Period::from_hours(val)),     // Convert hours to seconds
+            _ => None,
         }
     }
 
@@ -220,5 +220,72 @@ impl Display for Period {
 impl PartialEq for Period {
     fn eq(&self, y: &Period) -> bool {
         self.value == y.value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::webhook::Period;
+
+    #[test]
+    fn period_from_millis() {
+        assert_eq!(Period::from_millis(1500).get(), 1500);
+    }
+
+    #[test]
+    fn period_from_secs() {
+        assert_eq!(Period::from_seconds(1500).get(), 1500 * 1000);
+    }
+
+    #[test]
+    fn period_from_minutes() {
+        assert_eq!(Period::from_minutes(2).get(), 2 * 1000 * 60);
+    }
+
+    #[test]
+    fn period_from_hours() {
+        assert_eq!(Period::from_hours(3).get(), 3 * 1000 * 60 * 60);
+    }
+
+    #[test]
+    fn period_deref() {
+        assert_eq!(*Period::from_seconds(3), 3000);
+    }
+
+    #[test]
+    fn period_from_type_empty() {
+        assert_eq!(Period::from_type_value("meow", 3), None);
+    }
+
+    #[test]
+    fn period_from_type_millis() {
+        assert_eq!(
+            Period::from_type_value("milliseconds", 1500).unwrap().get(),
+            1500
+        );
+    }
+
+    #[test]
+    fn period_from_type_secs() {
+        assert_eq!(
+            Period::from_type_value("seconds", 1500).unwrap().get(),
+            1500 * 1000
+        );
+    }
+
+    #[test]
+    fn period_from_type_minutes() {
+        assert_eq!(
+            Period::from_type_value("minutes", 2).unwrap().get(),
+            2 * 1000 * 60
+        );
+    }
+
+    #[test]
+    fn period_from_type_hours() {
+        assert_eq!(
+            Period::from_type_value("hours", 3).unwrap().get(),
+            3 * 1000 * 60 * 60
+        );
     }
 }

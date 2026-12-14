@@ -332,7 +332,10 @@ fn parser_status_config(
     let period = webhook::Period::from_type_value(
         &conf_json["interval"].to_string(),
         conf_json["period"].as_i64().unwrap(),
-    );
+    )
+    .ok_or(errors::Error::ClientErr(
+        "Provided period was incorrectly formatted".to_string(),
+    ))?;
 
     let status = webhook::StatusDescriptor::new(
         name.to_string(),

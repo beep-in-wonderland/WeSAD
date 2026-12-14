@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use webhook::WebhookDescriptor;
 
-// all crates for the project
 use axum;
 use chrono; // timing
 use directories;
@@ -28,6 +27,3 @@ pub mod io;
 pub mod logging;
 pub mod service;
 mod webhook;
-
-#[cfg(test)]
-mod tests;
