@@ -38,6 +38,10 @@ impl Session {
         Ok(Self { connection })
     }
 
+    pub(crate) fn from_handle(db: sqlite::Connection) -> Self {
+        Self { connection: db }
+    }
+
     pub fn _init_from_path(path_str: &str) -> Result<Self, errors::Error> {
         let db_path: &PathBuf = &PathBuf::from(path_str);
         let connection: Connection = Session::open_db_at_path(db_path)?;

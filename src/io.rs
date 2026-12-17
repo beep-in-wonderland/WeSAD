@@ -61,11 +61,8 @@ impl EndpointAddress {
         Ok(result)
     }
 
-    pub fn new(ip: &EndpointIP, port: &EndpointPort) -> Self {
-        Self {
-            ip: ip.clone(),
-            port: *port,
-        }
+    pub fn new(ip: EndpointIP, port: EndpointPort) -> Self {
+        Self { ip, port }
     }
 
     pub fn get_ip(&self) -> &String {

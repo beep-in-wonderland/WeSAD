@@ -25,10 +25,7 @@ impl Client {
         }
     }
 
-    pub fn new_from_url(
-        ip: &io::EndpointIP,
-        port: &io::EndpointPort,
-    ) -> Result<Self, errors::Error> {
+    pub fn new_from_url(ip: io::EndpointIP, port: io::EndpointPort) -> Result<Self, errors::Error> {
         let endpoint = io::EndpointAddress::new(ip, port);
 
         match Client::validate_wesad_listener(&endpoint) {

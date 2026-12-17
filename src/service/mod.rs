@@ -25,9 +25,10 @@ impl ThreadHandle<Result<(), errors::Error>> {
 
 pub struct ServiceBuilder {
     log_level: Option<logging::Level>,
-    testing_db: bool,
     endpoint_ip: Option<io::EndpointIP>,
     endpoint_port: Option<io::EndpointPort>,
+    testing_db: Option<sqlite::Connection>,
+    configs: Option<Vec<json::JsonValue>>,
 }
 
 impl Default for ServiceBuilder {
@@ -36,7 +37,8 @@ impl Default for ServiceBuilder {
             log_level: Some(logging::Level::Warn),
             endpoint_ip: Some(io::EndpointIP::default()),
             endpoint_port: Some(io::EndpointPort::default()),
-            testing_db: false,
+            testing_db: None,
+            configs: None,
         }
     }
 }
@@ -61,21 +63,30 @@ impl ServiceBuilder {
         self
     }
 
-    pub fn with_testing_db(&mut self) -> &mut Self {
-        self.testing_db = true;
+    pub fn with_testing_db(&mut self, handle: sqlite::Connection) -> &mut Self {
+        self.testing_db = Some(handle);
         self
     }
 
-    pub fn build(&self) -> Service {
+    pub fn build(&mut self) -> Service {
+        let mut db = if self.testing_db.is_some() {
+            self.testing_db.take()
+        } else {
+            None
+        };
+
         Service::new(
-            &self.log_level.expect("Should be populated with defaults"),
+            self.log_level
+                .take()
+                .expect("Should be populated with defaults"),
             self.endpoint_ip
-                .as_ref()
+                .take()
                 .expect("Should be populated with defaults"),
-            &self
-                .endpoint_port
+            self.endpoint_port
+                .take()
                 .expect("Should be populated with defaults"),
-            &self.testing_db,
+            &mut db, // Mutable so that the builder can take the value
+            self.configs.take(),
         )
         .unwrap()
     }
@@ -100,34 +111,22 @@ impl Service {
     /// Creates a new Service instance for running WeSAD.
     ///
     /// The Service instance contains only an `inner: Arc<Service>` field. The inner
-    /// field contains the `paths`, `session`, and `endpoint` details.
-    ///
-    /// ```
-    /// let my_endpoint = io::EndpointAddress::new(
-    ///     io::EndpointIP::new("0.0.0.0"),
-    ///     io::EndpointPort::new(22000),
-    /// )
-    ///
-    /// let my_service = service::new(
-    ///     logging::Level::Warn,
-    ///     my_endpoint,
-    ///     false)
-    /// ```
+    /// field contains the `paths`, `session`, `endpoint` details.
     pub fn new(
-        log_level: &logging::Level,
-        endpoint_ip: &io::EndpointIP,
-        endpoint_port: &io::EndpointPort,
-        testing_db: &bool,
+        log_level: logging::Level,
+        endpoint_ip: io::EndpointIP,
+        endpoint_port: io::EndpointPort,
+        testing_db: &mut Option<sqlite::Connection>,
+        configs: Option<Vec<json::JsonValue>>,
     ) -> Result<Self, errors::Error> {
         let paths = io::ProgramPaths::build_paths();
 
         // Initialize the logging system
-        logging::init_logger(log_level);
+        logging::init_logger(&log_level);
 
         // Initialize the database depending if the testing `in_mem` flag is enabled
-        let session = if *testing_db {
-            // Create the testing db from the testing schema
-            todo!();
+        let session = if testing_db.is_some() {
+            database::Session::from_handle(testing_db.take().unwrap())
         } else {
             // Otherwise, initialize based on regular location
             database::Session::init(paths.get_persist())
