@@ -26,7 +26,7 @@ pub struct Session {
 }
 
 impl Session {
-    /// Check for existing `bbdb.db` file and create a new one if none is found. This
+    /// Check for existing `wesad.db` file and create a new one if none is found. This
     /// function does not perform any validation on the database contents. It only
     /// establishes the connection and returns the object through which the database
     /// can be accessed.

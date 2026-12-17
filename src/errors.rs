@@ -34,5 +34,7 @@ pub enum Error {
 
     #[error("Client Error: {0}")]
     ClientErr(String),
-}
 
+    #[error("Endpoint Error: {0}")]
+    EndpointErr(String),
+}

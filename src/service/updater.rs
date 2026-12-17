@@ -15,7 +15,9 @@ const MIN_WAIT_TIME: i64 = 1000; // In milliseconds
 
 /// Spawns a thread which continuously updates status type webhooks with session
 ///  db values
-pub fn run(service: Service) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
+pub fn run(
+    service: Arc<ServiceInner>,
+) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
     Ok(ThreadHandle::Updater(thread::spawn(move || {
         update_loop(service)
     })))
@@ -29,7 +31,7 @@ pub fn run(service: Service) -> Result<ThreadHandle<Result<(), errors::Error>>, 
 ///     2. Send due webhook updates, and update the `last` field for each status
 ///     3. Keep track of the shortest time until the *next* webhook execution
 ///     4. Once all webhooks have run, sleep until the next scheduled webhook
-fn update_loop(service: Service) -> Result<(), errors::Error> {
+fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     let mut sleep_target_timestamp;
     let mut next_millis: i64;
     let mut now_millis: i64;
@@ -98,7 +100,7 @@ fn update_loop(service: Service) -> Result<(), errors::Error> {
 fn process_webhook_update(
     rt: &tokio::runtime::Runtime,
     now_millis: &i64,
-    service: &Service,
+    service: &Arc<ServiceInner>,
     webhook: &webhook::StatusDescriptor,
 ) -> Result<i64, errors::Error> {
     if webhook.get_last().is_none() {
@@ -148,7 +150,7 @@ fn process_webhook_update(
 /// webhook before sending the PATCH. If the GET returns unsuccessfully, it will
 /// instead send a new webhook message via POST.
 async fn http_send_webhook_status_update(
-    service: &Service,
+    service: &Arc<ServiceInner>,
     status: &webhook::StatusDescriptor,
 ) -> Result<Option<String>, errors::Error> {
     // Open the .tags webhook file as a mutable string
@@ -182,7 +184,7 @@ async fn http_send_webhook_status_update(
 /// values from the database. The webhook `name` is used as a key to retrieve
 /// all tags and their values.
 fn update_content_string(
-    service: &Service,
+    service: &Arc<ServiceInner>,
     content: &mut String,
     name: &str,
 ) -> Result<(), errors::Error> {

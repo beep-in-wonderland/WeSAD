@@ -4,7 +4,7 @@ use std::env::args;
 use std::str::FromStr;
 
 // lib import
-use wesad::{self, logging::Level};
+use wesad::{self, io, logging::Level};
 
 const HELP_TEXT: &str = r#"Usage: wesad [OPTION]
 Example: wesad -l warn
@@ -26,6 +26,8 @@ information (https://github.com/beep-in-wonderland/WeSAD).
 pub struct CLIArgs {
     log_level: Level,
     init_only: bool,
+    ip: io::EndpointIP,
+    port: io::EndpointPort,
     help: bool,
 }
 
@@ -34,6 +36,8 @@ impl Default for CLIArgs {
         Self {
             log_level: Level::Info,
             init_only: false,
+            ip: io::EndpointIP::new(&"0.0.0.0".to_string()).expect("valid ip"),
+            port: io::EndpointPort::new(22000),
             help: false,
         }
     }
@@ -51,9 +55,11 @@ fn main() {
         return;
     }
 
-    // Initialize the service
-    let mut service = wesad::service::Service::new(&cli_args.log_level)
-        .expect("An unexpected error occurred initializing the service.");
+    let mut service = wesad::service::ServiceBuilder::new()
+        .with_logging_level(&cli_args.log_level)
+        .with_endpoint_ip(&cli_args.ip)
+        .with_endpoint_port(&cli_args.port)
+        .build();
 
     // Exit early if we are only initializing the directories and files
     if cli_args.init_only {
@@ -84,6 +90,34 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
             "-i" | "--init" => cli_args.init_only = true,
 
             "-h" | "--help" => cli_args.help = true,
+
+            "-u" | "--url" => {
+                if i >= args.len() {
+                    panic!("Missing URL parameter: --url \"0.0.0.0\"");
+                }
+
+                cli_args.ip = wesad::io::EndpointIP::new(&args[i + 1]).expect(
+                    "Error - Invalid IP. \
+                    Examlpe: \"0.0.0.0\"",
+                );
+            }
+
+            "-p" | "--port" => {
+                // Make sure the argument value is in-bounds
+                if i >= args.len() {
+                    panic!("Missing port parameter: --port 22000");
+                }
+
+                // Try and parse a u16 from the argument value
+                let port: u16 = u16::from_str(args[i + 1].as_str()).expect(
+                    "Invalid port parameter.\
+                    Please enter a digit 0-65535",
+                );
+
+                // A valid u16 will be parsed directly into a port
+                cli_args.port = io::EndpointPort::new(port);
+            }
+
             _ => (),
         };
     }

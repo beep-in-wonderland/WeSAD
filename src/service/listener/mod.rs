@@ -67,34 +67,29 @@ impl TagValue {
 }
 
 pub(super) fn run(
-    service: crate::service::Service,
+    service: Arc<ServiceInner>,
 ) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
     Ok(ThreadHandle::Listener(thread::spawn(move || {
         build_webserver(service)
     })))
 }
 
-fn build_webserver(service: crate::service::Service) -> Result<(), errors::Error> {
+fn build_webserver(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     // Start a tokio runtime on a single thread
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("Failed to build listener runtime");
 
-    // Create an Arc for sharing across endpoints
-    let service = Arc::new(service);
-
     // Make the axum router
 
-    let target_ip = format!(
-        "{}:{}",
-        service.runtime_config.listener_addr, service.runtime_config.listener_port
-    );
+    let endpoint = service.endpoint.get();
+    dbg!(&endpoint);
 
     loop {
         // Continuously try and listen on the provided address.
         rt.block_on(async {
-            let listener = tokio::net::TcpListener::bind(&target_ip).await.unwrap();
+            let listener = tokio::net::TcpListener::bind(&endpoint).await.unwrap();
             let router = router::new(Arc::clone(&service)).with_state(Arc::clone(&service));
 
             if let Err(e) = axum::serve(listener, router).await {
