@@ -97,24 +97,26 @@ impl Display for EndpointAddress {
 
 #[derive(serde::Deserialize, Clone)]
 pub struct EndpointIP {
-    url: String,
+    ip: String,
 }
 
 impl EndpointIP {
     const DEFAULT_IP: &str = "0.0.0.0";
 
-    pub fn new(url: &String) -> Option<Self> {
+    pub fn new(ip: &str) -> Option<Self> {
         let re = Regex::new(REGEX_IP_ADDRESS).expect("hard-coded str should be valid");
 
-        if re.is_match(url.as_str()).is_ok() {
-            Some(EndpointIP { url: url.clone() })
+        if re.is_match(ip).is_ok() {
+            Some(EndpointIP {
+                ip: ip.to_string().clone(),
+            })
         } else {
             None
         }
     }
 
     pub fn get(&self) -> &String {
-        &self.url
+        &self.ip
     }
 
     pub(crate) fn parse_ip_from_config(config: &JsonValue) -> Result<EndpointIP, errors::Error> {
@@ -145,7 +147,7 @@ impl TryFrom<&JsonValue> for EndpointIP {
 impl Default for EndpointIP {
     fn default() -> Self {
         Self {
-            url: EndpointIP::DEFAULT_IP.to_string(),
+            ip: EndpointIP::DEFAULT_IP.to_string(),
         }
     }
 }

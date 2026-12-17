@@ -21,7 +21,7 @@ use sqlite; // managing persistent data
 use thiserror; // error macros
 
 pub mod client;
-mod database;
+pub(crate) mod database;
 pub mod errors;
 pub mod io;
 pub mod logging;

@@ -1,6 +1,6 @@
-pub mod read;
-mod schema;
-pub mod write;
+pub(crate) mod read;
+pub(crate) mod schema;
+pub(crate) mod write;
 
 use crate::errors;
 use crate::logging::*;
@@ -38,8 +38,11 @@ impl Session {
         Ok(Self { connection })
     }
 
-    pub(crate) fn from_handle(db: sqlite::Connection) -> Self {
-        Self { connection: db }
+    pub(crate) fn from_test_handle(db: sqlite::Connection) -> Result<Self, errors::Error> {
+        schema::create_webhook_parent_table(&db)?;
+        schema::create_tag_table(&db)?;
+
+        Ok(Self { connection: db })
     }
 
     pub fn _init_from_path(path_str: &str) -> Result<Self, errors::Error> {
@@ -48,6 +51,10 @@ impl Session {
 
         debug!("Database initialization complete");
         Ok(Self { connection })
+    }
+
+    pub fn get_connection(&self) -> &sqlite::Connection {
+        &self.connection
     }
 
     fn open_db_at_path(db_path: &PathBuf) -> Result<Connection, errors::Error> {

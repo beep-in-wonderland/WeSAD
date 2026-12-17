@@ -36,7 +36,7 @@ impl Default for CLIArgs {
         Self {
             log_level: Level::Info,
             init_only: false,
-            ip: io::EndpointIP::new(&"0.0.0.0".to_string()).expect("valid ip"),
+            ip: io::EndpointIP::new("0.0.0.0").expect("valid ip"),
             port: io::EndpointPort::new(22000),
             help: false,
         }

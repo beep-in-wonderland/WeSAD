@@ -24,20 +24,20 @@ impl ThreadHandle<Result<(), errors::Error>> {
 }
 
 pub struct ServiceBuilder {
-    log_level: Option<logging::Level>,
-    endpoint_ip: Option<io::EndpointIP>,
-    endpoint_port: Option<io::EndpointPort>,
-    testing_db: Option<sqlite::Connection>,
+    log_level: logging::Level,
+    endpoint_ip: io::EndpointIP,
+    endpoint_port: io::EndpointPort,
+    testing_db: bool,
     configs: Option<Vec<json::JsonValue>>,
 }
 
 impl Default for ServiceBuilder {
     fn default() -> Self {
         Self {
-            log_level: Some(logging::Level::Warn),
-            endpoint_ip: Some(io::EndpointIP::default()),
-            endpoint_port: Some(io::EndpointPort::default()),
-            testing_db: None,
+            log_level: logging::Level::Warn,
+            endpoint_ip: io::EndpointIP::default(),
+            endpoint_port: io::EndpointPort::default(),
+            testing_db: false,
             configs: None,
         }
     }
@@ -49,43 +49,31 @@ impl ServiceBuilder {
     }
 
     pub fn with_logging_level(&mut self, level: &logging::Level) -> &mut Self {
-        self.log_level = Some(*level);
+        self.log_level = *level;
         self
     }
 
     pub fn with_endpoint_ip(&mut self, ip: &io::EndpointIP) -> &mut Self {
-        self.endpoint_ip = Some(ip.clone());
+        self.endpoint_ip = ip.clone();
         self
     }
 
     pub fn with_endpoint_port(&mut self, port: &io::EndpointPort) -> &mut Self {
-        self.endpoint_port = Some(*port);
+        self.endpoint_port = *port;
         self
     }
 
-    pub fn with_testing_db(&mut self, handle: sqlite::Connection) -> &mut Self {
-        self.testing_db = Some(handle);
+    pub fn with_testing_db(&mut self) -> &mut Self {
+        self.testing_db = true;
         self
     }
 
     pub fn build(&mut self) -> Service {
-        let mut db = if self.testing_db.is_some() {
-            self.testing_db.take()
-        } else {
-            None
-        };
-
         Service::new(
-            self.log_level
-                .take()
-                .expect("Should be populated with defaults"),
-            self.endpoint_ip
-                .take()
-                .expect("Should be populated with defaults"),
-            self.endpoint_port
-                .take()
-                .expect("Should be populated with defaults"),
-            &mut db, // Mutable so that the builder can take the value
+            self.log_level,
+            std::mem::take(&mut self.endpoint_ip),
+            self.endpoint_port,
+            self.testing_db,
             self.configs.take(),
         )
         .unwrap()
@@ -116,8 +104,8 @@ impl Service {
         log_level: logging::Level,
         endpoint_ip: io::EndpointIP,
         endpoint_port: io::EndpointPort,
-        testing_db: &mut Option<sqlite::Connection>,
-        configs: Option<Vec<json::JsonValue>>,
+        testing_db: bool,
+        testing_configs: Option<Vec<json::JsonValue>>,
     ) -> Result<Self, errors::Error> {
         let paths = io::ProgramPaths::build_paths();
 
@@ -125,8 +113,10 @@ impl Service {
         logging::init_logger(&log_level);
 
         // Initialize the database depending if the testing `in_mem` flag is enabled
-        let session = if testing_db.is_some() {
-            database::Session::from_handle(testing_db.take().unwrap())
+        let session = if testing_db {
+            let db = sqlite::Connection::open(":memory:").unwrap();
+            database::Session::from_test_handle(db)
+                .expect("Testing db should be statically parsable")
         } else {
             // Otherwise, initialize based on regular location
             database::Session::init(paths.get_persist())
@@ -134,7 +124,6 @@ impl Service {
         };
 
         // Init the IP:port endpoint
-
         let endpoint = io::EndpointAddress::new(endpoint_ip, endpoint_port);
 
         Ok(Self {
@@ -146,8 +135,12 @@ impl Service {
         })
     }
 
-    pub(crate) fn get_inner(&self) -> &Arc<ServiceInner> {
+    pub fn get_inner(&self) -> &Arc<ServiceInner> {
         &self.inner
+    }
+
+    pub fn clone_inner(&self) -> Arc<ServiceInner> {
+        Arc::clone(&self.inner)
     }
 
     pub fn run(&mut self) -> Result<(), errors::Error> {
@@ -271,7 +264,7 @@ impl Service {
     }
 }
 
-pub(crate) struct ServiceInner {
+pub struct ServiceInner {
     paths: io::ProgramPaths,
     session: Mutex<database::Session>,
     endpoint: io::EndpointAddress,
@@ -297,7 +290,7 @@ impl ServiceInner {
         io::webhooks_parse_all_configs(self)
     }
 
-    pub(crate) fn wait_lock<'a>(&'a self) -> MutexGuard<'a, database::Session> {
+    pub fn wait_lock<'a>(&'a self) -> MutexGuard<'a, database::Session> {
         loop {
             if let Ok(guard) = self.session.lock() {
                 break guard; // Break the loop and return the MutexGuard
