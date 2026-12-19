@@ -154,7 +154,24 @@ async fn http_send_webhook_status_update(
     status: &webhook::StatusDescriptor,
 ) -> Result<Option<String>, errors::Error> {
     // Open the .tags webhook file as a mutable string
-    let mut content = io::open_as_string(status.get_path(), status.get_name(), ".tags")?;
+    let mut content = if status.get_path() == ":test:" {
+        debug!("POST body from testing hard-code");
+        json::object! {
+            "never":"gonna give you up"
+        }
+        .dump()
+    } else {
+        debug!("POST body from .tags file");
+        io::open_as_string(status.get_path(), status.get_name(), ".tags")?
+    };
+
+    debug!(
+        "Status update for:
+        Webook: {}
+        URL: {}",
+        status.get_name(),
+        status.get_url()
+    );
 
     // Update the contents of the string in-place using current database values.
     update_content_string(service, &mut content, status.get_name())?;
@@ -231,18 +248,18 @@ where
     let client = reqwest::Client::new();
 
     let request = client
-        .post(uri)
+        .post(&uri)
         .header("Content-Type", "application/json")
         .body(String::from(content.as_ref()))
         .send();
 
-    info!("POST sent for {}", descriptor.get_name());
+    info!("POST sent for {}, url: {}", descriptor.get_name(), uri);
 
     let response = request.await?;
 
     // If the request failed, log the error and return
     if response.status() != reqwest::StatusCode::OK {
-        error!("PATCH failed with code: {}", response.status().as_u16());
+        error!("POST failed with code: {}", response.status().as_u16());
         return Ok(None);
     }
 
@@ -319,17 +336,21 @@ async fn http_check_webhook_message_exists(
         .send()
         .await?;
 
-    debug!("GET sent for {}", status.get_name());
+    debug!(
+        "GET sent for {}, url: {}",
+        status.get_name(),
+        status.get_url()
+    );
 
     match request.status() {
         reqwest::StatusCode::OK => {
             debug!("Valid message id for {}", status.get_name());
             Ok(true)
         }
-        _ => {
+        status => {
             debug!(
-                "Invalid message id for {}. Sending new message.",
-                status.get_name()
+                "GET failed with status code {}. Sending new message.",
+                status
             );
             Ok(false)
         }

@@ -81,6 +81,10 @@ impl EndpointAddress {
 
         buf
     }
+
+    pub fn set_ip(&mut self, port: u16) {
+        self.port = EndpointPort::new(port);
+    }
 }
 
 impl Display for EndpointAddress {
@@ -311,7 +315,6 @@ pub(crate) fn webhooks_parse_all_configs(
     service: &service::ServiceInner,
 ) -> Result<(), errors::Error> {
     debug!("Starting webhook parse:");
-
     // Get iterator of all available config files
     let webhook_paths = parser_get_config_list(service.get_paths().get_etc())?;
 
@@ -342,13 +345,17 @@ pub(crate) fn webhooks_parse_all_configs(
             _ => unreachable!("Regex capture should only allow above options"),
         }?;
     }
-
+    debug!("Parsing finished");
     Ok(())
 }
 
 fn parser_get_config_list(path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
     // Get iterator of all available config files
     let webhooks_dir = &path.join(io::ETC_PATH_WEBHOOKS);
+    debug!(
+        "Webhooks directory to scan: {}",
+        webhooks_dir.to_str().unwrap()
+    );
 
     // read_dir iterator contains ReadDir objects
     read_dir(webhooks_dir).map(|dir| {

@@ -83,8 +83,11 @@ fn build_webserver(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
 
     // Make the axum router
 
-    let endpoint = service.endpoint.get();
-    dbg!(&endpoint);
+    let endpoint = service
+        .endpoint
+        .lock()
+        .expect("TODO clean this later")
+        .get();
 
     loop {
         // Continuously try and listen on the provided address.
@@ -92,6 +95,20 @@ fn build_webserver(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
             let listener = tokio::net::TcpListener::bind(&endpoint).await.unwrap();
             let router = router::new(Arc::clone(&service)).with_state(Arc::clone(&service));
 
+            // The following code is required for testing servers where port 0 is supplied to
+            // listener and the OS decides a port at runtime.
+            let port = listener.local_addr().unwrap().port();
+            service
+                .endpoint
+                .lock()
+                .expect("TODO clean this up later")
+                .set_ip(port);
+
+            debug!(
+                "Running wesad listener on {}",
+                service.endpoint.lock().unwrap().get()
+            );
+            // Run the webserver
             if let Err(e) = axum::serve(listener, router).await {
                 warn!("Axum webserver failed with error {e}")
             }

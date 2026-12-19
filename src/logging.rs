@@ -2,11 +2,9 @@ use super::*;
 
 // This use statement deliberately pulls all the macros into scope so
 // that other modules can simply `use crate::logging::*;` to do the same.
-pub use log::{info,warn,debug,error,Level};
-
+pub use log::{Level, debug, error, info, warn};
 
 pub fn init_logger(log_level: &Level) {
-
     fern::Dispatch::new()
         .format(|out, message, record| {
             out.finish(format_args!(
@@ -23,3 +21,4 @@ pub fn init_logger(log_level: &Level) {
 
     debug!("Logger initialized")
 }
+

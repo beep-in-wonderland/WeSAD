@@ -24,7 +24,7 @@ impl ThreadHandle<Result<(), errors::Error>> {
 }
 
 pub struct ServiceBuilder {
-    log_level: logging::Level,
+    log_level: Option<logging::Level>,
     endpoint_ip: io::EndpointIP,
     endpoint_port: io::EndpointPort,
     testing_db: bool,
@@ -34,7 +34,7 @@ pub struct ServiceBuilder {
 impl Default for ServiceBuilder {
     fn default() -> Self {
         Self {
-            log_level: logging::Level::Warn,
+            log_level: Some(logging::Level::Warn),
             endpoint_ip: io::EndpointIP::default(),
             endpoint_port: io::EndpointPort::default(),
             testing_db: false,
@@ -48,7 +48,7 @@ impl ServiceBuilder {
         ServiceBuilder::default()
     }
 
-    pub fn with_logging_level(&mut self, level: &logging::Level) -> &mut Self {
+    pub fn with_logging_level(&mut self, level: &Option<logging::Level>) -> &mut Self {
         self.log_level = *level;
         self
     }
@@ -74,7 +74,6 @@ impl ServiceBuilder {
             std::mem::take(&mut self.endpoint_ip),
             self.endpoint_port,
             self.testing_db,
-            self.configs.take(),
         )
         .unwrap()
     }
@@ -101,23 +100,26 @@ impl Service {
     /// The Service instance contains only an `inner: Arc<Service>` field. The inner
     /// field contains the `paths`, `session`, `endpoint` details.
     pub fn new(
-        log_level: logging::Level,
+        log_level: Option<logging::Level>,
         endpoint_ip: io::EndpointIP,
         endpoint_port: io::EndpointPort,
         testing_db: bool,
-        testing_configs: Option<Vec<json::JsonValue>>,
     ) -> Result<Self, errors::Error> {
         let paths = io::ProgramPaths::build_paths();
 
-        // Initialize the logging system
-        logging::init_logger(&log_level);
+        // Initialize the logging system if requested
+        if let Some(level) = log_level {
+            logging::init_logger(&level);
+        }
 
         // Initialize the database depending if the testing `in_mem` flag is enabled
         let session = if testing_db {
+            debug!("Using in-memory database");
             let db = sqlite::Connection::open(":memory:").unwrap();
             database::Session::from_test_handle(db)
                 .expect("Testing db should be statically parsable")
         } else {
+            debug!("Using persistent database");
             // Otherwise, initialize based on regular location
             database::Session::init(paths.get_persist())
                 .expect("An unexpected error occurred initializing the database.")
@@ -130,7 +132,8 @@ impl Service {
             inner: Arc::new(ServiceInner {
                 paths,
                 session: Mutex::new(session),
-                endpoint,
+                endpoint: Mutex::new(endpoint),
+                testing: testing_db,
             }),
         })
     }
@@ -144,12 +147,14 @@ impl Service {
     }
 
     pub fn run(&mut self) -> Result<(), errors::Error> {
-        // Read configs and store data in db
-        if let Err(e) = io::webhooks_parse_all_configs(&self.inner) {
-            error!(
-                "Error occurred reading webhook configs. Consider investigating\
-                and restarting the daemon: {e}"
-            );
+        if self.inner.testing == false {
+            // Read configs and store data in db
+            if let Err(e) = io::webhooks_parse_all_configs(&self.inner) {
+                error!(
+                    "Error occurred reading webhook configs. Consider investigating\
+                    and restarting the daemon: {e}"
+                );
+            }
         }
 
         // Lock the session mutex and drop all orphaned values
@@ -158,6 +163,7 @@ impl Service {
         database::write::drop_orphaned_values(&session)?;
         drop(session);
 
+        debug!("Starting thread handles");
         let (mut updater_handle, mut listener_handle) = self.get_runtime_threads()?;
 
         self.thread_handle_loop(&mut updater_handle, &mut listener_handle)?;
@@ -267,12 +273,17 @@ impl Service {
 pub struct ServiceInner {
     paths: io::ProgramPaths,
     session: Mutex<database::Session>,
-    endpoint: io::EndpointAddress,
+    endpoint: Mutex<io::EndpointAddress>,
+    testing: bool,
 }
 
 impl ServiceInner {
     pub fn get_paths(&self) -> &io::ProgramPaths {
         &self.paths
+    }
+
+    pub fn is_testing(&self) -> &bool {
+        &self.testing
     }
 
     pub fn reload_configs(&self) -> Result<(), errors::Error> {
