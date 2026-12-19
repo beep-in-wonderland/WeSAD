@@ -23,7 +23,9 @@ use thiserror; // error macros
 pub mod client;
 pub(crate) mod database;
 pub mod errors;
-pub mod io;
+pub(crate) mod io;
 pub mod logging;
 pub mod service;
 mod webhook;
+
+pub use io::{EndpointAddress, EndpointIP, EndpointPort};

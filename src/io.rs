@@ -53,7 +53,7 @@ impl EndpointAddress {
             json::parse(json_str.as_str()).expect("Either config was found or blank was generated");
 
         let ip = EndpointIP::parse_ip_from_config(&config)?;
-        let port = EndpointPort::parse_port_from_config(&config);
+        let port = EndpointPort::parse_port_from_config(&config)?;
 
         let result = EndpointAddress { ip, port };
 
@@ -168,7 +168,9 @@ impl EndpointPort {
         Self { port }
     }
 
-    pub(crate) fn parse_port_from_config(config: &JsonValue) -> EndpointPort {
+    pub(crate) fn parse_port_from_config(
+        config: &JsonValue,
+    ) -> Result<EndpointPort, errors::Error> {
         let port = &config["listener_port"];
 
         if port.is_number().not() {
@@ -179,14 +181,17 @@ impl EndpointPort {
         }
 
         if let Some(port_u16) = port.as_u16() {
-            Self { port: port_u16 }
+            Ok(Self { port: port_u16 })
         } else {
             error!(
                 "Could not parse port '{port}'. Please ensure you use a number 1-65535.\
                     Reverting to default {}.",
                 EndpointPort::DEFAULT_PORT
             );
-            EndpointPort::default()
+            Err(EndpointErr(format!(
+                "Could not parse port '{port}'. Please ensure you use\
+                a number 1-65535."
+            )))
         }
     }
 

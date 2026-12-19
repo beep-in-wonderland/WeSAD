@@ -1,14 +1,13 @@
-use std::time::Duration;
-
 use crate::common::discord::{ResponseType, run_mock_discord_api};
-use crate::common::start_testing_server;
+use crate::common::start_wesad_with_test_db;
 
 pub mod common;
 
+pub const TIMEOUT_5S: tokio::time::Duration = tokio::time::Duration::from_secs(5);
+
 #[test]
 fn tables_created() {
-    let server = start_testing_server(false);
-    println!("wesad started");
+    let server = start_wesad_with_test_db(None);
 
     let query = r#"
     SELECT 
@@ -33,29 +32,13 @@ fn tables_created() {
 }
 
 #[test]
-fn discord_status_post_wait() {
-    let wesad = start_testing_server(false);
+fn discord_status_post_wait_for_message_id() {
+    let wesad = start_wesad_with_test_db(None);
     let (discord_port, _rx) = run_mock_discord_api(ResponseType::Success);
 
-    let session = wesad.get_inner().wait_lock();
-    let connection = session.get_connection();
+    common::database::insert_test_webhook(wesad.get_inner(), &discord_port);
 
-    common::insert_test_webhook(connection, &discord_port);
+    let msg = common::timeouts::new_message_id(wesad.get_inner(), TIMEOUT_5S);
 
-    drop(session);
-
-    let rt = tokio::runtime::Runtime::new().unwrap();
-    rt.block_on(async {
-        let sleep = tokio::time::sleep(Duration::from_millis(5000));
-        tokio::pin!(sleep);
-
-        tokio::select! {
-            _ = &mut sleep => {
-                panic!("Message id timed out after 5sec");
-            }
-            msg = common::check_for_new_msg_id(wesad.get_inner()) => {
-                assert_eq!(msg, "123456789");
-            }
-        };
-    })
+    assert_eq!(msg, "123456789")
 }

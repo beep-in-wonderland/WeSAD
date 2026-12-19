@@ -1,5 +1,4 @@
 use axum::{
-    body::Body,
     extract::{Json, Path, Query, State},
     http::StatusCode,
     routing::{get, patch, post},
@@ -16,15 +15,15 @@ pub enum ResponseType {
 }
 
 #[derive(Deserialize)]
-struct URI {
+struct Uri {
     wait: String,
     with_components: String,
 }
 
-impl std::fmt::Display for URI {
+impl std::fmt::Display for Uri {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "           wait: {}\n", self.wait);
-        write!(f, "with_components: {}\n", self.with_components);
+        writeln!(f, "           wait: {}", self.wait).unwrap();
+        writeln!(f, "with_components: {}", self.with_components).unwrap();
         Ok(())
     }
 }
@@ -87,7 +86,7 @@ fn run_listener(tx_port: Sender<u16>, response_type: ResponseType) {
 async fn post_webhook(
     State(response_type): State<Arc<ResponseType>>,
     Path((id, token)): Path<(String, String)>,
-    Query(query): Query<URI>,
+    Query(query): Query<Uri>,
     // Json(payload): json::JsonValue,
 ) -> axum::response::Response {
     println!("Post received {}/{}", id, token);
@@ -111,7 +110,7 @@ async fn post_webhook(
 async fn patch_webhook(
     State(response_type): State<Arc<ResponseType>>,
     Path((id, token, message_id)): Path<(String, String, String)>,
-    Query(query): Query<URI>,
+    Query(query): Query<Uri>,
     // Json(payload): json::JsonValue,
 ) -> axum::response::Response {
     println!("Post received {}/{}", id, token);

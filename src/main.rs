@@ -4,7 +4,7 @@ use std::env::args;
 use std::str::FromStr;
 
 // lib import
-use wesad::{self, io, logging::Level};
+use wesad::{self, logging::Level};
 
 const HELP_TEXT: &str = r#"Usage: wesad [OPTION]
 Example: wesad -l warn
@@ -26,8 +26,8 @@ information (https://github.com/beep-in-wonderland/WeSAD).
 pub struct CLIArgs {
     log_level: Level,
     init_only: bool,
-    ip: io::EndpointIP,
-    port: io::EndpointPort,
+    ip: wesad::EndpointIP,
+    port: wesad::EndpointPort,
     help: bool,
 }
 
@@ -36,8 +36,8 @@ impl Default for CLIArgs {
         Self {
             log_level: Level::Info,
             init_only: false,
-            ip: io::EndpointIP::new("0.0.0.0").expect("valid ip"),
-            port: io::EndpointPort::new(22000),
+            ip: wesad::EndpointIP::new("0.0.0.0").expect("valid ip"),
+            port: wesad::EndpointPort::new(22000),
             help: false,
         }
     }
@@ -96,7 +96,7 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
                     panic!("Missing URL parameter: --url \"0.0.0.0\"");
                 }
 
-                cli_args.ip = wesad::io::EndpointIP::new(&args[i + 1]).expect(
+                cli_args.ip = wesad::EndpointIP::new(&args[i + 1]).expect(
                     "Error - Invalid IP. \
                     Examlpe: \"0.0.0.0\"",
                 );
@@ -115,7 +115,7 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
                 );
 
                 // A valid u16 will be parsed directly into a port
-                cli_args.port = io::EndpointPort::new(port);
+                cli_args.port = wesad::EndpointPort::new(port);
             }
 
             _ => (),

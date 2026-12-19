@@ -147,7 +147,7 @@ impl Service {
     }
 
     pub fn run(&mut self) -> Result<(), errors::Error> {
-        if self.inner.testing == false {
+        if !self.inner.testing {
             // Read configs and store data in db
             if let Err(e) = io::webhooks_parse_all_configs(&self.inner) {
                 error!(

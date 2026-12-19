@@ -5,7 +5,6 @@ pub(crate) const WEBHOOK_LAST: &str = "'webhook.last' should always \
     leave the current value of 'last' untouched. There should \
     never be a case where the parse for 'webhook.last' can fail.";
 
-/// Dear god forgive me for my sins. I will atone for this (fix it) some day (TODO)
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("sqlite failed: {0}")]
