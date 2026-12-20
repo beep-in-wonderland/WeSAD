@@ -34,7 +34,7 @@ fn tables_created() {
 #[test]
 fn discord_status_post_wait_for_message_id() {
     let wesad = start_wesad_with_test_db(None);
-    let (discord_port, _rx) = run_mock_discord_api(ResponseType::Success);
+    let (discord_port, rx) = run_mock_discord_api(ResponseType::Success);
 
     common::database::insert_test_webhook(wesad.get_inner(), &discord_port);
 
