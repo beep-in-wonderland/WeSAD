@@ -251,7 +251,7 @@ fn init_add_alert_webhook(
         "INSERT INTO 
             {TAB_WEBHOOKS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_URL}, {COL_WEBHOOK_TYPE},
             {COL_PATH}, {COL_PERIOD}, {COL_ORPHANED}, {COL_LAST}, {COL_MESSAGE_ID}) 
-            VALUES (:name, :url, :type, :path, :period, 0, 0, :msg_id)"
+            VALUES (:name, :url, 'alert', :path, 0, 0, 0, 0)"
     );
 
     let mut statement = connection.prepare(query).unwrap();
