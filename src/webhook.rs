@@ -34,16 +34,6 @@ pub(crate) struct StatusDescriptor {
 }
 
 impl StatusDescriptor {
-    pub fn should_update(&self, now: &i64) -> bool {
-        if let Some(prior) = self.last {
-            *now > (prior + self.period.get())
-        } else {
-            false
-        }
-    }
-}
-
-impl StatusDescriptor {
     pub fn new(
         name: String,
         url: String,
@@ -72,6 +62,14 @@ impl StatusDescriptor {
 
     pub fn get_msgid(&self) -> &Option<String> {
         &self.msg_id
+    }
+
+    pub fn should_update(&self, now: &i64) -> bool {
+        if let Some(prior) = self.last {
+            *now > (prior + self.period.get())
+        } else {
+            false
+        }
     }
 }
 

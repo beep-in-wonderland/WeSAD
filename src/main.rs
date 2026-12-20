@@ -15,6 +15,8 @@ Options:
     -l, --log-level [level] The logging level for terminal output and
                                 the generated log file.
                                 Options: error, warn, info, debug.
+    -u, --url [ipv4]        The ipv4 address to bind to, default "0.0.0.0".
+    -p, --port [port]       The port to bind to 1-65535. Default 22000.
 
 Starts a webserver which listens for data tag updates from external programs via
 HTTP request or this crate's client API. Please visit the github page for more
