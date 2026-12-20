@@ -1,13 +1,13 @@
 use super::*;
 
-pub(super) fn router(service: Arc<Service>) -> axum::Router<Arc<Service>> {
+pub(super) fn router(service: Arc<ServiceInner>) -> axum::Router<Arc<ServiceInner>> {
     axum::Router::new()
         .route("/{webhook}", post(update_tags))
         .with_state(Arc::clone(&service))
 }
 
 async fn update_tags(
-    State(service): State<Arc<Service>>,
+    State(service): State<Arc<ServiceInner>>,
     Path(webhook): Path<String>,
     Json(payload): Json<StatusUpdate>,
 ) -> StatusCode {

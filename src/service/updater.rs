@@ -1,10 +1,14 @@
 use super::*;
 
-use crate::HashMap;
 use crate::errors::Error::HttpErr;
-use crate::json::{self};
-use crate::reqwest;
-use crate::thread;
+use crate::webhook::WebhookDescriptor;
+
+use json::{self};
+use reqwest;
+
+use std::collections::HashMap;
+use std::ops::Not;
+use std::thread;
 
 const URI_FLAGS_COMPONENT: &str = "with_components=true";
 const URI_FLAGS_WAIT: &str = "wait=true";
@@ -12,10 +16,8 @@ const MIN_WAIT_TIME: i64 = 1000; // In milliseconds
 
 /// Spawns a thread which continuously updates status type webhooks with session
 ///  db values
-pub fn run(
-    service: service::Service,
-) -> Result<service::ThreadHandle<Result<(), errors::Error>>, errors::Error> {
-    Ok(service::ThreadHandle::Updater(thread::spawn(move || {
+pub fn run(service: Arc<ServiceInner>) -> Result<ThreadHandle, errors::Error> {
+    Ok(ThreadHandle::Updater(thread::spawn(move || {
         update_loop(service)
     })))
 }
@@ -28,7 +30,7 @@ pub fn run(
 ///     2. Send due webhook updates, and update the `last` field for each status
 ///     3. Keep track of the shortest time until the *next* webhook execution
 ///     4. Once all webhooks have run, sleep until the next scheduled webhook
-fn update_loop(service: service::Service) -> Result<(), errors::Error> {
+fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     let mut sleep_target_timestamp;
     let mut next_millis: i64;
     let mut now_millis: i64;
@@ -97,7 +99,7 @@ fn update_loop(service: service::Service) -> Result<(), errors::Error> {
 fn process_webhook_update(
     rt: &tokio::runtime::Runtime,
     now_millis: &i64,
-    service: &service::Service,
+    service: &Arc<ServiceInner>,
     webhook: &webhook::StatusDescriptor,
 ) -> Result<i64, errors::Error> {
     if webhook.get_last().is_none() {
@@ -147,11 +149,28 @@ fn process_webhook_update(
 /// webhook before sending the PATCH. If the GET returns unsuccessfully, it will
 /// instead send a new webhook message via POST.
 async fn http_send_webhook_status_update(
-    service: &service::Service,
+    service: &Arc<ServiceInner>,
     status: &webhook::StatusDescriptor,
 ) -> Result<Option<String>, errors::Error> {
     // Open the .tags webhook file as a mutable string
-    let mut content = io::open_as_string(status.get_path(), status.get_name(), ".tags")?;
+    let mut content = if status.get_path() == ":test:" {
+        debug!("POST body from testing hard-code");
+        json::object! {
+            "never":"gonna give you up"
+        }
+        .dump()
+    } else {
+        debug!("POST body from .tags file");
+        io::open_as_string(status.get_path(), status.get_name(), ".tags")?
+    };
+
+    debug!(
+        "Status update for:
+        Webook: {}
+        URL: {}",
+        status.get_name(),
+        status.get_url()
+    );
 
     // Update the contents of the string in-place using current database values.
     update_content_string(service, &mut content, status.get_name())?;
@@ -181,7 +200,7 @@ async fn http_send_webhook_status_update(
 /// values from the database. The webhook `name` is used as a key to retrieve
 /// all tags and their values.
 fn update_content_string(
-    service: &service::Service,
+    service: &Arc<ServiceInner>,
     content: &mut String,
     name: &str,
 ) -> Result<(), errors::Error> {
@@ -228,18 +247,18 @@ where
     let client = reqwest::Client::new();
 
     let request = client
-        .post(uri)
+        .post(&uri)
         .header("Content-Type", "application/json")
         .body(String::from(content.as_ref()))
         .send();
 
-    info!("POST sent for {}", descriptor.get_name());
+    info!("POST sent for {}, url: {}", descriptor.get_name(), uri);
 
     let response = request.await?;
 
     // If the request failed, log the error and return
     if response.status() != reqwest::StatusCode::OK {
-        error!("PATCH failed with code: {}", response.status().as_u16());
+        error!("POST failed with code: {}", response.status().as_u16());
         return Ok(None);
     }
 
@@ -316,17 +335,21 @@ async fn http_check_webhook_message_exists(
         .send()
         .await?;
 
-    debug!("GET sent for {}", status.get_name());
+    debug!(
+        "GET sent for {}, url: {}",
+        status.get_name(),
+        status.get_url()
+    );
 
     match request.status() {
         reqwest::StatusCode::OK => {
             debug!("Valid message id for {}", status.get_name());
             Ok(true)
         }
-        _ => {
+        status => {
             debug!(
-                "Invalid message id for {}. Sending new message.",
-                status.get_name()
+                "GET failed with status code {}. Sending new message.",
+                status
             );
             Ok(false)
         }

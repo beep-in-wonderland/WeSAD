@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::axum::{
+use axum::{
     extract::{Json, Path, State},
     http::StatusCode,
     routing::{get, post},
@@ -12,7 +12,7 @@ mod tags;
 mod util;
 mod webhooks;
 
-pub(super) fn new(service: Arc<Service>) -> axum::Router<Arc<Service>> {
+pub(super) fn new(service: Arc<ServiceInner>) -> axum::Router<Arc<ServiceInner>> {
     axum::Router::new()
         // Nest the following api endpoints into their own locations
         .nest("/webhooks", webhooks::router(Arc::clone(&service)))

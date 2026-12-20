@@ -15,6 +15,8 @@ Options:
     -l, --log-level [level] The logging level for terminal output and
                                 the generated log file.
                                 Options: error, warn, info, debug.
+    -u, --url [ipv4]        The ipv4 address to bind to, default "0.0.0.0".
+    -p, --port [port]       The port to bind to 1-65535. Default 22000.
 
 Starts a webserver which listens for data tag updates from external programs via
 HTTP request or this crate's client API. Please visit the github page for more
@@ -26,6 +28,8 @@ information (https://github.com/beep-in-wonderland/WeSAD).
 pub struct CLIArgs {
     log_level: Level,
     init_only: bool,
+    ip: wesad::EndpointIP,
+    port: wesad::EndpointPort,
     help: bool,
 }
 
@@ -34,6 +38,8 @@ impl Default for CLIArgs {
         Self {
             log_level: Level::Info,
             init_only: false,
+            ip: wesad::EndpointIP::new("0.0.0.0").expect("valid ip"),
+            port: wesad::EndpointPort::new(22000),
             help: false,
         }
     }
@@ -51,9 +57,11 @@ fn main() {
         return;
     }
 
-    // Initialize the service
-    let mut service = wesad::service::Service::new(&cli_args.log_level)
-        .expect("An unexpected error occurred initializing the service.");
+    let mut service = wesad::service::ServiceBuilder::new()
+        .with_logging_level(&Some(cli_args.log_level))
+        .with_endpoint_ip(&cli_args.ip)
+        .with_endpoint_port(&cli_args.port)
+        .build();
 
     // Exit early if we are only initializing the directories and files
     if cli_args.init_only {
@@ -84,6 +92,34 @@ fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {
             "-i" | "--init" => cli_args.init_only = true,
 
             "-h" | "--help" => cli_args.help = true,
+
+            "-u" | "--url" => {
+                if i >= args.len() {
+                    panic!("Missing URL parameter: --url \"0.0.0.0\"");
+                }
+
+                cli_args.ip = wesad::EndpointIP::new(&args[i + 1]).expect(
+                    "Error - Invalid IP. \
+                    Examlpe: \"0.0.0.0\"",
+                );
+            }
+
+            "-p" | "--port" => {
+                // Make sure the argument value is in-bounds
+                if i >= args.len() {
+                    panic!("Missing port parameter: --port 22000");
+                }
+
+                // Try and parse a u16 from the argument value
+                let port: u16 = u16::from_str(args[i + 1].as_str()).expect(
+                    "Invalid port parameter.\
+                    Please enter a digit 0-65535",
+                );
+
+                // A valid u16 will be parsed directly into a port
+                cli_args.port = wesad::EndpointPort::new(port);
+            }
+
             _ => (),
         };
     }

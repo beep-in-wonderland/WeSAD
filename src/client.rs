@@ -1,7 +1,6 @@
 use super::*;
-use crate::axum::http::StatusCode;
-use crate::io::{DEFAULT_ADDR, DEFAULT_PORT};
-use crate::json::object;
+use axum::http::StatusCode;
+use json::object;
 
 pub use crate::service::listener::TagValue;
 
@@ -11,32 +10,36 @@ pub struct Client {
 
 impl Client {
     pub fn new() -> Result<Self, errors::Error> {
-        let endpoint = format!("http://{}:{}", io::DEFAULT_ADDR, io::DEFAULT_PORT);
+        let endpoint = io::EndpointAddress::default();
 
         match Client::validate_wesad_listener(&endpoint) {
-            Ok(_) => Ok(Client { endpoint }),
-            Err(_) => Err(errors::Error::ClientErr(format!(
-                "Could not validate WeSAD listener at http://{}:{}. \
-                Please ensure the service is running and the port is reachable.",
-                DEFAULT_ADDR, DEFAULT_PORT
-            ))),
-        }
-    }
-
-    pub fn new_from_url<S>(endpoint: &S) -> Result<Self, errors::Error>
-    where
-        S: Into<String> + Clone,
-    {
-        let endpoint_string: String = endpoint.clone().into();
-
-        match Client::validate_wesad_listener(&endpoint_string) {
             Ok(_) => Ok(Client {
-                endpoint: endpoint_string,
+                endpoint: endpoint.get(),
             }),
             Err(_) => Err(errors::Error::ClientErr(format!(
                 "Could not validate WeSAD listener at http://{}:{}. \
                 Please ensure the service is running and the port is reachable.",
-                DEFAULT_ADDR, DEFAULT_PORT
+                endpoint.get_ip(),
+                endpoint.get_port()
+            ))),
+        }
+    }
+
+    pub fn new_from_ip_port(
+        ip: io::EndpointIP,
+        port: io::EndpointPort,
+    ) -> Result<Self, errors::Error> {
+        let endpoint = io::EndpointAddress::new(ip, port);
+
+        match Client::validate_wesad_listener(&endpoint) {
+            Ok(_) => Ok(Client {
+                endpoint: endpoint.get(),
+            }),
+            Err(_) => Err(errors::Error::ClientErr(format!(
+                "Could not validate WeSAD listener at http://{}:{}. \
+                Please ensure the service is running and the port is reachable.",
+                endpoint.get_ip(),
+                endpoint.get_port()
             ))),
         }
     }
@@ -99,11 +102,8 @@ impl Client {
         }
     }
 
-    fn validate_wesad_listener<S>(addr: &S) -> Result<StatusCode, errors::Error>
-    where
-        S: Into<String> + Clone,
-    {
-        let mut url: String = addr.clone().into();
+    fn validate_wesad_listener(addr: &io::EndpointAddress) -> Result<StatusCode, errors::Error> {
+        let mut url: String = addr.get();
         url.push_str("/health");
 
         let resp = reqwest::blocking::Client::new().get(url).send()?;

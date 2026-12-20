@@ -25,7 +25,7 @@ pub(super) fn init_db_from_existing(db_path: &PathBuf) -> Result<Connection, err
 }
 
 pub(super) fn init_db_from_fresh(db_path: &PathBuf) -> Result<Connection, errors::Error> {
-    let _ = File::create_new(db_path).unwrap();
+    let _ = std::fs::File::create_new(db_path).unwrap();
     let connection = sqlite::Connection::open(db_path).unwrap();
 
     create_webhook_parent_table(&connection)?;
@@ -34,7 +34,7 @@ pub(super) fn init_db_from_fresh(db_path: &PathBuf) -> Result<Connection, errors
     Ok(connection)
 }
 
-fn create_webhook_parent_table(connection: &Connection) -> Result<(), errors::Error> {
+pub(crate) fn create_webhook_parent_table(connection: &Connection) -> Result<(), errors::Error> {
     debug!("Creating webhook parent table");
     let query = format!(
         "CREATE TABLE IF NOT EXISTS {TAB_WEBHOOKS} 
@@ -57,7 +57,7 @@ fn create_webhook_parent_table(connection: &Connection) -> Result<(), errors::Er
     Ok(())
 }
 
-fn create_tag_table(connection: &Connection) -> Result<(), errors::Error> {
+pub(crate) fn create_tag_table(connection: &Connection) -> Result<(), errors::Error> {
     debug!("Creating webhook tag table");
     let query = format!(
         "CREATE TABLE IF NOT EXISTS {TAB_TAGS} (
