@@ -1,0 +1,7 @@
+{
+    "url" : "https://discord.com/api/webhooks/yourwebhook",
+    "type" : "status",
+    "interval" : "seconds",
+    "period" : 7
+    "msg_id" : "Leave blank if none/unknown"
+}
