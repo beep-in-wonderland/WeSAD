@@ -36,7 +36,7 @@ pub struct CLIArgs {
 impl Default for CLIArgs {
     fn default() -> Self {
         Self {
-            log_level: Level::Info,
+            log_level: Level::Warn,
             init_only: false,
             ip: wesad::EndpointIP::new("0.0.0.0").expect("valid ip"),
             port: wesad::EndpointPort::new(22000),

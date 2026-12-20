@@ -3,11 +3,14 @@ use crate::webhook;
 
 use super::*;
 
-pub fn webhook_by_name(session: &Session, name: &str) -> Option<usize> {
-    let query = format!("SELECT id FROM {TAB_WEBHOOKS} WHERE {COL_WEBHOOK_NAME}=:name LIMIT 1");
+pub fn webhook_by_name(session: &Session, name: &str, webhook_type: &str) -> Option<usize> {
+    let query = format!(
+        "SELECT id FROM {TAB_WEBHOOKS} WHERE {COL_WEBHOOK_NAME}=:name AND {COL_WEBHOOK_TYPE}=:webhook_type LIMIT 1"
+    );
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement.bind((":name", name)).unwrap();
+    statement.bind((":webhook_type", webhook_type));
     statement.next().expect("Single execution query");
     statement
         .read::<String, usize>(0)

@@ -4,7 +4,7 @@ use super::*;
 
 impl webhook::WriteToWebhooks for webhook::StatusDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name()) {
+        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
             Some(_) => init_update_status_webhook(&session.connection, self),
             None => init_add_status_webhook(&session.connection, self),
         }
@@ -34,7 +34,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
 
 impl webhook::WriteToWebhooks for webhook::AlertDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name()) {
+        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
             Some(_) => init_update_alert_webhook(&session.connection, self),
             None => init_add_alert_webhook(&session.connection, self),
         }

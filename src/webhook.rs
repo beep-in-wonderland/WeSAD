@@ -140,7 +140,7 @@ impl FromStr for WebhookType {
     }
 }
 
-impl Display for WebhookType {
+impl std::fmt::Display for WebhookType {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             WebhookType::Alert => write!(f, "alert"),
