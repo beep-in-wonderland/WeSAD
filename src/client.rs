@@ -13,7 +13,7 @@ impl Client {
     pub fn new() -> Result<Self, errors::Error> {
         let endpoint = io::EndpointAddress::default();
 
-        match Client::validate_wesad_listener(&endpoint) {
+        match Client::validate_wesad_listener(&endpoint.get()) {
             Ok(_) => Ok(Client {
                 endpoint: endpoint.get(),
             }),
@@ -26,25 +26,36 @@ impl Client {
         }
     }
 
-    pub fn new_from_ip_port(
-        ip: io::EndpointIP,
-        port: io::EndpointPort,
-    ) -> Result<Self, errors::Error> {
-        let endpoint = io::EndpointAddress::new(ip, port);
+    pub fn new_from_url_port(url: &str, port: u16) -> Result<Self, errors::Error> {
+        let endpoint = format!("{url}:{port}");
 
         Client::new_from_addr(&endpoint)
     }
 
-    pub fn new_from_addr(endpoint: &EndpointAddress) -> Result<Self, errors::Error> {
+    /// Creates a WeSAD client instance using the provided endpoint, with port.
+    /// Do not include the `http://`. Example correct usage:
+    /// ```
+    /// # pub fn main() {
+    /// # let mut service = wesad::service::ServiceBuilder::new()
+    /// # .with_testing_db()
+    /// # .with_endpoint_ip(&wesad::EndpointIP::new("0.0.0.0").unwrap())
+    /// # .with_endpoint_port(&wesad::EndpointPort::new(27015))
+    /// # .with_logging_level(None)
+    /// # .build();
+    /// # std::thread::spawn(move || service.run().unwrap());
+    /// # std::thread::sleep(std::time::Duration::from_secs(1));
+    /// let client = wesad::client::Client::new_from_addr("localhost:27015");
+    /// # }
+    /// ```
+    pub fn new_from_addr(endpoint: &str) -> Result<Self, errors::Error> {
         match Client::validate_wesad_listener(endpoint) {
             Ok(_) => Ok(Client {
-                endpoint: endpoint.get(),
+                endpoint: endpoint.to_string(),
             }),
             Err(_) => Err(errors::Error::ClientErr(format!(
-                "Could not validate WeSAD listener at http://{}:{}. \
+                "Could not validate WeSAD listener at {}. \
                 Please ensure the service is running and the port is reachable.",
-                endpoint.get_ip(),
-                endpoint.get_port()
+                endpoint
             ))),
         }
     }
@@ -120,11 +131,8 @@ impl Client {
         }
     }
 
-    fn validate_wesad_listener(addr: &io::EndpointAddress) -> Result<StatusCode, errors::Error> {
-        let mut url: String = addr.get();
-
-        url.insert_str(0, "http://");
-        url.push_str("/util/health");
+    fn validate_wesad_listener(endpoint: &str) -> Result<StatusCode, errors::Error> {
+        let url = format!("http://{endpoint}/util/health");
 
         debug!("GET to url: {url}");
         let resp = reqwest::blocking::Client::new().get(url).send()?;

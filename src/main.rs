@@ -58,7 +58,7 @@ fn main() {
     }
 
     let mut service = wesad::service::ServiceBuilder::new()
-        .with_logging_level(&Some(cli_args.log_level))
+        .with_logging_level(Some(cli_args.log_level))
         .with_endpoint_ip(&cli_args.ip)
         .with_endpoint_port(&cli_args.port)
         .build();

@@ -35,7 +35,7 @@ pub fn start_wesad_with_test_db(logging: Option<wesad::logging::Level>) -> TestS
     let mut service = wesad::service::ServiceBuilder::new()
         .with_endpoint_ip(&wesad::EndpointIP::new("127.0.0.1").expect("Valid IP"))
         .with_endpoint_port(&wesad::EndpointPort::new(0))
-        .with_logging_level(&logging)
+        .with_logging_level(logging)
         .with_testing_db()
         .build();
     let inner = Arc::clone(service.get_inner());

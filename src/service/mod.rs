@@ -47,8 +47,8 @@ impl ServiceBuilder {
         ServiceBuilder::default()
     }
 
-    pub fn with_logging_level(&mut self, level: &Option<logging::Level>) -> &mut Self {
-        self.log_level = *level;
+    pub fn with_logging_level(&mut self, level: Option<logging::Level>) -> &mut Self {
+        self.log_level = level;
         self
     }
 

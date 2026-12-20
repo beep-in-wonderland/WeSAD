@@ -17,7 +17,7 @@ fn tables_created() {
         name
     FROM 
         sqlite_schema
-    WHERE 
+    WHERE   
         type ='table' AND 
         name NOT LIKE 'sqlite_%'
     ORDER BY name ASC;
@@ -58,7 +58,7 @@ fn client_send_tags() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
 
-    let endpoint = wesad.get_inner().get_endpoint();
+    let endpoint = wesad.get_inner().get_endpoint().get();
 
     // Use the client API
     let client = wesad::client::Client::new_from_addr(&endpoint).expect("Client failed to build");
