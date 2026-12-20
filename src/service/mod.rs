@@ -9,12 +9,12 @@ use crate::{database, errors};
 pub(super) mod listener;
 pub(super) mod updater;
 
-pub(super) enum ThreadHandle<T> {
-    Updater(thread::JoinHandle<T>),
-    Listener(thread::JoinHandle<T>),
+pub(super) enum ThreadHandle {
+    Updater(thread::JoinHandle<Result<(), errors::Error>>),
+    Listener(thread::JoinHandle<Result<(), errors::Error>>),
 }
 
-impl ThreadHandle<Result<(), errors::Error>> {
+impl ThreadHandle {
     fn is_finished(&self) -> bool {
         match self {
             ThreadHandle::Updater(h) => h.is_finished(),
@@ -28,7 +28,6 @@ pub struct ServiceBuilder {
     endpoint_ip: io::EndpointIP,
     endpoint_port: io::EndpointPort,
     testing_db: bool,
-    configs: Option<Vec<json::JsonValue>>,
 }
 
 impl Default for ServiceBuilder {
@@ -38,7 +37,6 @@ impl Default for ServiceBuilder {
             endpoint_ip: io::EndpointIP::default(),
             endpoint_port: io::EndpointPort::default(),
             testing_db: false,
-            configs: None,
         }
     }
 }
@@ -171,15 +169,7 @@ impl Service {
         Ok(())
     }
 
-    fn get_runtime_threads(
-        &self,
-    ) -> Result<
-        (
-            ThreadHandle<Result<(), errors::Error>>,
-            ThreadHandle<Result<(), errors::Error>>,
-        ),
-        errors::Error,
-    > {
+    fn get_runtime_threads(&self) -> Result<(ThreadHandle, ThreadHandle), errors::Error> {
         // Spawns a thread to continuously update webhooks with current database
         //  values
         let updater_handle =
@@ -194,8 +184,8 @@ impl Service {
 
     fn thread_handle_loop(
         &mut self,
-        updater: &mut ThreadHandle<Result<(), errors::Error>>,
-        listener: &mut ThreadHandle<Result<(), errors::Error>>,
+        updater: &mut ThreadHandle,
+        listener: &mut ThreadHandle,
     ) -> Result<(), errors::Error> {
         loop {
             // Check if either handle has finished executing, which should only
@@ -254,13 +244,7 @@ impl Service {
 
     fn recover_from_thread_failure(
         &mut self,
-    ) -> Result<
-        (
-            ThreadHandle<Result<(), errors::Error>>,
-            ThreadHandle<Result<(), errors::Error>>,
-        ),
-        errors::Error,
-    > {
+    ) -> Result<(ThreadHandle, ThreadHandle), errors::Error> {
         if self.inner.session.lock().is_err() {
             self.recover_poisoned_mutex()
                 .expect("Could not recover poisoned mutex");

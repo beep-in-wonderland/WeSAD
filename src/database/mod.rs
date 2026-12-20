@@ -5,8 +5,7 @@ pub(crate) mod write;
 use crate::errors;
 use crate::logging::*;
 use crate::path::{Path, PathBuf};
-use crate::sqlite::{self, Connection};
-
+use sqlite::{self, Connection};
 pub const TAB_WEBHOOKS: &str = "webhooks";
 pub const COL_WEBHOOK_NAME: &str = "webhook";
 pub const COL_WEBHOOK_URL: &str = "url";

@@ -1,6 +1,6 @@
 use super::*;
-use crate::axum::http::StatusCode;
-use crate::json::object;
+use axum::http::StatusCode;
+use json::object;
 
 pub use crate::service::listener::TagValue;
 
@@ -25,7 +25,10 @@ impl Client {
         }
     }
 
-    pub fn new_from_url(ip: io::EndpointIP, port: io::EndpointPort) -> Result<Self, errors::Error> {
+    pub fn new_from_ip_port(
+        ip: io::EndpointIP,
+        port: io::EndpointPort,
+    ) -> Result<Self, errors::Error> {
         let endpoint = io::EndpointAddress::new(ip, port);
 
         match Client::validate_wesad_listener(&endpoint) {

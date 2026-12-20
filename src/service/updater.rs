@@ -1,13 +1,14 @@
 use super::*;
 
-use std::ops::Not;
-
-use crate::HashMap;
-use crate::WebhookDescriptor;
 use crate::errors::Error::HttpErr;
-use crate::json::{self};
-use crate::reqwest;
-use crate::thread;
+use crate::webhook::WebhookDescriptor;
+
+use json::{self};
+use reqwest;
+
+use std::collections::HashMap;
+use std::ops::Not;
+use std::thread;
 
 const URI_FLAGS_COMPONENT: &str = "with_components=true";
 const URI_FLAGS_WAIT: &str = "wait=true";
@@ -15,9 +16,7 @@ const MIN_WAIT_TIME: i64 = 1000; // In milliseconds
 
 /// Spawns a thread which continuously updates status type webhooks with session
 ///  db values
-pub fn run(
-    service: Arc<ServiceInner>,
-) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
+pub fn run(service: Arc<ServiceInner>) -> Result<ThreadHandle, errors::Error> {
     Ok(ThreadHandle::Updater(thread::spawn(move || {
         update_loop(service)
     })))

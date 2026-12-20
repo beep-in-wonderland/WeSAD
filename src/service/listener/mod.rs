@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::Display;
-use crate::serde::Deserialize;
+use serde::Deserialize;
 
 pub(crate) mod router;
 
@@ -66,9 +66,7 @@ impl TagValue {
     }
 }
 
-pub(super) fn run(
-    service: Arc<ServiceInner>,
-) -> Result<ThreadHandle<Result<(), errors::Error>>, errors::Error> {
+pub(super) fn run(service: Arc<ServiceInner>) -> Result<ThreadHandle, errors::Error> {
     Ok(ThreadHandle::Listener(thread::spawn(move || {
         build_webserver(service)
     })))

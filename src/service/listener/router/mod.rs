@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::axum::{
+use axum::{
     extract::{Json, Path, State},
     http::StatusCode,
     routing::{get, post},

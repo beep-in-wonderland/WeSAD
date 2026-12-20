@@ -2,24 +2,17 @@ use super::*;
 
 use crate::File;
 use crate::Write;
-use crate::json::{self, JsonValue};
 use crate::logging::*;
-use crate::serde;
+use json::{self, JsonValue};
 use std::ops::Not;
 
 use crate::errors::Error::*;
-use crate::fancy_regex::{Captures, Regex};
 use crate::path::{Path, PathBuf};
 use crate::webhook::WriteToTags;
 use crate::webhook::WriteToWebhooks;
+use fancy_regex::{Captures, Regex};
 
-pub const ETC_PATH_DEV: &str = "dev/etc/";
-pub const LOG_PATH_DEV: &str = "dev/log/";
-pub const DATA_PATH_DEV: &str = "dev/lib/";
 pub const ETC_PATH_WEBHOOKS: &str = "webhooks.d";
-
-pub const ENDPOINT_URL_DEFAULT: &str = "0.0.0.0";
-pub const ENDPOINT_PORT_DEFAULT: u16 = 22000;
 
 /// Regex capture which will split a fully qualified file path with extension
 /// into three non-overlapping captures:
@@ -84,6 +77,26 @@ impl EndpointAddress {
 
     pub fn set_ip(&mut self, port: u16) {
         self.port = EndpointPort::new(port);
+    }
+}
+
+impl TryFrom<&str> for EndpointAddress {
+    type Error = errors::Error;
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let s: Vec<&str> = value.split(':').collect();
+        if s.len() >= 2 || s.len() == 0 {
+            return Err(EndpointErr(
+                "Incorrectly formatted server endpoint. Please check your config.".to_string(),
+            ));
+        }
+
+        let endpoint_ip = EndpointIP::new(s[0]).ok_or(EndpointErr(
+            "Could not parse provided IP. Please check your config.".to_string(),
+        ))?;
+
+        let port = s[1].parse::<u16>()?;
+        let endpoint_port = EndpointPort::new(port);
+        Ok(EndpointAddress::new(endpoint_ip, endpoint_port))
     }
 }
 
