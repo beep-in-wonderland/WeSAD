@@ -55,13 +55,10 @@ pub struct TagValue {
 }
 
 impl TagValue {
-    pub fn new<T>(tag: T, value: T) -> Self
-    where
-        T: Display + Clone,
-    {
+    pub fn new(tag: &str, value: &str) -> Self {
         TagValue {
-            tag: tag.to_string().clone(),
-            value: value.to_string().clone(),
+            tag: tag.to_string(),
+            value: value.to_string(),
         }
     }
 }

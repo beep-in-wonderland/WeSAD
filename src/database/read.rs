@@ -4,7 +4,7 @@ use crate::webhook;
 use super::*;
 
 pub fn webhook_by_name(session: &Session, name: &str) -> Option<usize> {
-    let query: &str = "SELECT id FROM webhooks WHERE webhook=:name LIMIT 1";
+    let query: &str = "SELECT id FROM {TAB_WEBHOOKS} WHERE {COL_WEBHOOK_NAME}=:name LIMIT 1";
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement.bind((":name", name)).unwrap();
@@ -15,7 +15,8 @@ pub fn webhook_by_name(session: &Session, name: &str) -> Option<usize> {
 }
 
 pub fn tag_by_name(session: &Session, name: &str, tag: &str) -> Option<String> {
-    let query: &str = "SELECT id FROM tags WHERE webhook=? AND tag=? LIMIT 1";
+    let query: &str =
+        "SELECT id FROM {TAB_TAGS} WHERE {COL_WEBHOOK_NAME}=? AND {COL_WEBHOOK_TAG}=? LIMIT 1";
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement.bind((1, name)).unwrap();
@@ -65,6 +66,8 @@ pub fn status_webhooks(session: &Session) -> Result<Vec<webhook::StatusDescripto
             {TAB_WEBHOOKS}
         WHERE
             {COL_WEBHOOK_TYPE} = 'status'
+        AND
+            {COL_WEBHOOK_URL} != ':test:'
         ORDER BY
             {COL_LAST}
         ASC;

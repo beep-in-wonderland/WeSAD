@@ -34,7 +34,7 @@ fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     let mut sleep_target_timestamp;
     let mut next_millis: i64;
     let mut now_millis: i64;
-    let mut sleep_duration_millis: u64 = 0;
+    let mut sleep_duration_millis: u64 = MIN_WAIT_TIME as u64;
 
     // Create a tokio async runtime for sending multiple HTTP requests
     let rt = tokio::runtime::Runtime::new().unwrap();

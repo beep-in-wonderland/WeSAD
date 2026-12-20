@@ -12,7 +12,7 @@ async fn update_tags(
     Json(payload): Json<StatusUpdate>,
 ) -> StatusCode {
     info!(
-        "POST received to HTTP listener for webhook: {}",
+        "POST received to HTTP listener for webhook: \"{}\"",
         payload.get_webhook()
     );
 
@@ -36,7 +36,7 @@ async fn update_tags(
             )
         } else {
             debug!(
-                "Tag value updated successfully: {}: \"{}\"",
+                "Tag value updated successfully: \"{}\": \"{}\"",
                 pl.tag, pl.value
             );
         }

@@ -1,3 +1,4 @@
+use crate::EndpointAddress;
 use crate::io;
 use crate::thread;
 
@@ -295,5 +296,11 @@ impl ServiceInner {
                 thread::sleep(std::time::Duration::from_secs(1));
             }
         }
+    }
+
+    pub fn get_endpoint<'a>(&'a self) -> MutexGuard<'a, EndpointAddress> {
+        self.endpoint
+            .lock()
+            .expect("EndpointAddress failed to lock")
     }
 }

@@ -21,7 +21,7 @@ async fn post_alert(
     // or,
     // If the 'content' of the POST is a fully-formatted Discord embed
     //
-    // Current implementation is a regular Discord text message.
+    // Current implementation is non-raw.
 
     let alert = database::read::alert_webhook(&service.wait_lock(), &webhook).unwrap();
 
