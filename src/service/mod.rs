@@ -74,7 +74,7 @@ impl ServiceBuilder {
             self.endpoint_port,
             self.testing_db,
         )
-        .unwrap()
+        .expect("Sanitized inputs")
     }
 }
 
@@ -304,3 +304,6 @@ impl ServiceInner {
             .expect("EndpointAddress failed to lock")
     }
 }
+
+#[cfg(test)]
+pub mod tests {}

@@ -349,3 +349,34 @@ fn init_add_webhook_tag(
 
     Ok(())
 }
+
+#[cfg(test)]
+pub mod tests {
+    use crate::database::*;
+    use std::sync::Arc;
+
+    pub fn insert_test_webhook_no_url(session: &Arc<crate::service::ServiceInner>) {
+        let query = format!(
+            "
+    INSERT INTO {TAB_WEBHOOKS}
+        (
+            {COL_WEBHOOK_NAME}, 
+            {COL_WEBHOOK_URL}, 
+            {COL_WEBHOOK_TYPE},
+            {COL_PATH}, 
+            {COL_PERIOD}, 
+            {COL_ORPHANED}, 
+            {COL_LAST}, 
+            {COL_MESSAGE_ID}
+        ) 
+            VALUES ('astley', ':test:', 'status', ':test:', 1000, 0, 0, 0)"
+        );
+
+        // Acquire the lock on the shared db connection
+        let guard = session.wait_lock();
+        let connection = guard.get_connection();
+
+        let mut statement = connection.prepare(query).unwrap();
+        statement.next().unwrap();
+    }
+}

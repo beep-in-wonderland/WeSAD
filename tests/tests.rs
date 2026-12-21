@@ -1,5 +1,4 @@
 use wesad::client::TagValue;
-use wesad::logging;
 
 use crate::common::discord::{ResponseType, run_mock_discord_api};
 use crate::common::start_wesad_with_test_db;
@@ -33,6 +32,11 @@ fn tables_created() {
     statement.next().unwrap();
     assert_eq!(statement.read::<String, usize>(0).unwrap(), "webhooks");
 }
+
+// #[test]
+// fn meow() {
+//     wesad::tests::start_wesad_with_test_db(None);
+// }
 
 #[test]
 fn discord_status_post_wait_for_message_id() {

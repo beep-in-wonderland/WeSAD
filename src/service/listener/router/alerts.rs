@@ -22,6 +22,8 @@ async fn post_alert(
     // If the 'content' of the POST is a fully-formatted Discord embed
     //
     // Current implementation is non-raw.
+    //
+    // ALSO TODO All the database errors need to be handled better instead of unwrap()
 
     let alert = database::read::alert_webhook(&service.wait_lock(), &webhook).unwrap();
 

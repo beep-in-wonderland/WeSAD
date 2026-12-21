@@ -17,4 +17,7 @@ pub mod logging;
 pub mod service;
 mod webhook;
 
+#[cfg(test)]
+pub mod tests;
+
 pub use io::{EndpointAddress, EndpointIP, EndpointPort};
