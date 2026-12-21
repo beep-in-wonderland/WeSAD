@@ -4,7 +4,7 @@ use super::*;
 
 impl webhook::WriteToWebhooks for webhook::StatusDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
+        match read::webhook_id_by_name(session, self.get_name(), &self.get_type().to_string()) {
             Some(_) => init_update_status_webhook(&session.connection, self),
             None => init_add_status_webhook(&session.connection, self),
         }
@@ -19,7 +19,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
     ) -> Result<(), errors::Error> {
         for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
-            if let Some(_mytag) = read::tag_by_name(session, self.get_name(), tag) {
+            if let Some(_mytag) = read::tag_id_by_name(session, self.get_name(), tag) {
                 debug!("Updating [{}]-[{}]", self.get_name(), tag);
                 init_update_webhook_tag(&session.connection, self.get_name(), tag)?;
             } else {
@@ -34,7 +34,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
 
 impl webhook::WriteToWebhooks for webhook::AlertDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
+        match read::webhook_id_by_name(session, self.get_name(), &self.get_type().to_string()) {
             Some(_) => init_update_alert_webhook(&session.connection, self),
             None => init_add_alert_webhook(&session.connection, self),
         }
@@ -345,38 +345,10 @@ fn init_add_webhook_tag(
 
     statement.bind::<&[(_, sqlite::Value)]>(&[(":name", name.into()), (":tag", tag.into())])?;
 
-    statement.next()?;
+    statement.next().unwrap();
 
     Ok(())
 }
 
 #[cfg(test)]
-pub mod tests {
-    use crate::database::*;
-    use std::sync::Arc;
-
-    pub fn insert_test_webhook_no_url(session: &Arc<crate::service::ServiceInner>) {
-        let query = format!(
-            "
-    INSERT INTO {TAB_WEBHOOKS}
-        (
-            {COL_WEBHOOK_NAME}, 
-            {COL_WEBHOOK_URL}, 
-            {COL_WEBHOOK_TYPE},
-            {COL_PATH}, 
-            {COL_PERIOD}, 
-            {COL_ORPHANED}, 
-            {COL_LAST}, 
-            {COL_MESSAGE_ID}
-        ) 
-            VALUES ('astley', ':test:', 'status', ':test:', 1000, 0, 0, 0)"
-        );
-
-        // Acquire the lock on the shared db connection
-        let guard = session.wait_lock();
-        let connection = guard.get_connection();
-
-        let mut statement = connection.prepare(query).unwrap();
-        statement.next().unwrap();
-    }
-}
+mod tests {}

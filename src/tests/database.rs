@@ -1,21 +1,6 @@
 use super::*;
 use wesad::database::*;
 
-// DATABASE CONSTANTS -- MAKE SURE THESE STAY UP TO DATE
-pub const TAB_WEBHOOKS: &str = "webhooks";
-pub const COL_WEBHOOK_NAME: &str = "webhook";
-pub const COL_WEBHOOK_URL: &str = "url";
-pub const COL_WEBHOOK_TYPE: &str = "webhook_type";
-pub const COL_PATH: &str = "path";
-pub const COL_PERIOD: &str = "period";
-pub const COL_ORPHANED: &str = "orphaned";
-pub const COL_MESSAGE_ID: &str = "messageId";
-pub const COL_LAST: &str = "last";
-
-pub const TAB_TAGS: &str = "tags";
-pub const COL_WEBHOOK_TAG: &str = "tag";
-pub const COL_WEBHOOK_TAG_VALUE: &str = "value";
-
 pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -> String {
     let query = format!(
         "
@@ -54,7 +39,7 @@ pub async fn check_for_tag_value(
     session: &Arc<wesad::service::ServiceInner>,
     webhook: &str,
     tag: &str,
-) -> String {
+) -> Option<String> {
     let query = format!(
         "
         SELECT
@@ -69,29 +54,45 @@ pub async fn check_for_tag_value(
     );
 
     loop {
+        // At the start of the loop instead of the end to both give time for the
+        // test scenario to populate the db, and, to simplify breaking logic
+        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+
         let guard = session.wait_lock();
         let connection = guard.get_connection();
 
         let mut statement = connection.prepare(&query).unwrap();
-        statement.next().unwrap();
+        let state = statement.next();
+
+        let Ok(sqlite::State::Row) = state else {
+            continue;
+        };
 
         let msg = statement
             .read::<String, usize>(0)
-            .unwrap_or("0".to_string());
+            .expect("Know row is readable, all sqlite data can be parsed as a String");
 
         // Default message_id value is "0"
         if msg != "0" {
-            return msg;
+            return Some(msg);
         }
 
         // Manually drop the guard before sleeping
         drop(statement);
         drop(guard);
-
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
     }
 }
 
+/// Inserts the following test data into the provided WeSAD webhooks table.
+/// Uses a localhost url with the user provided `port`, meant to be paired
+/// with the mock Discord server.
+///
+/// Webhook: `astley`
+/// Url: `http://127.0.0.1:{port}/webhooks/rick/astley`
+/// Type: `status`
+/// Path: `:test:`
+/// Period: `1000`
+/// Last, MessageID: `0`
 pub fn insert_test_webhook_with_mock_url(session: &Arc<wesad::service::ServiceInner>, port: &u16) {
     let webhook_url = format!("http://127.0.0.1:{}/webhooks/rick/astley", port);
     println!("{webhook_url}");
@@ -119,6 +120,13 @@ pub fn insert_test_webhook_with_mock_url(session: &Arc<wesad::service::ServiceIn
     statement.next().unwrap();
 }
 
+/// Inserts the following test data into the provided WeSAD webhooks table
+/// Webhook: `astley`
+/// Url: `:test:`
+/// Type: `status`
+/// Path: `:test:`
+/// Period: `1000`
+/// Last, MessageID: `0`
 pub fn insert_test_webhook_no_url(session: &Arc<wesad::service::ServiceInner>) {
     let query = format!(
         "
@@ -144,6 +152,10 @@ pub fn insert_test_webhook_no_url(session: &Arc<wesad::service::ServiceInner>) {
     statement.next().unwrap();
 }
 
+/// Inserts the following test data into the provided WeSAD ServiceInner:
+///   Webhook: `astley`
+///       Tag: `never`
+///     Value: `0`
 pub fn insert_test_tags(session: &Arc<wesad::service::ServiceInner>) {
     let query = format!(
         "

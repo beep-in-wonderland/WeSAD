@@ -15,7 +15,5 @@ reqwest = {version = "0.13.5", features=["blocking"]}
 serde = {version = "1.0.229", features=["derive"]}
 sqlite = "0.37.4"
 thiserror = "2.0.21"
-tokio = {version = "1.53.2", features = ["rt", "rt-multi-thread"]}
-
-[dev-dependencies]
 tokio = {version = "1.53.2", features = ["rt", "rt-multi-thread", "time"]}
+

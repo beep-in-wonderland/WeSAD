@@ -3,14 +3,14 @@ use crate::webhook;
 
 use super::*;
 
-pub fn webhook_by_name(session: &Session, name: &str, webhook_type: &str) -> Option<usize> {
+pub fn webhook_id_by_name(session: &Session, webhook: &str, webhook_type: &str) -> Option<usize> {
     let query = format!(
-        "SELECT id FROM {TAB_WEBHOOKS} WHERE {COL_WEBHOOK_NAME}=:name AND {COL_WEBHOOK_TYPE}=:webhook_type LIMIT 1"
+        "SELECT id FROM {TAB_WEBHOOKS} WHERE {COL_WEBHOOK_NAME}=:webhook AND {COL_WEBHOOK_TYPE}=:webhook_type LIMIT 1"
     );
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement
-        .bind((":name", name))
+        .bind((":webhook", webhook))
         .expect("Static case, parsed input");
     statement
         .bind((":webhook_type", webhook_type))
@@ -23,30 +23,19 @@ pub fn webhook_by_name(session: &Session, name: &str, webhook_type: &str) -> Opt
             Some(s.parse::<usize>().expect("id are schema-assigned integers"))
         }),
         Err(e) => {
-            error!("Failed to fetch data for webhook {name}. Error {e}");
+            error!("Failed to fetch data for webhook {webhook}. Error {e}");
             None
         }
         _ => {
-            info!("Webhook not found in database: {name}");
+            info!("Webhook not found in database: {webhook}");
             None
         }
     }
-
-    // if let Ok(sqlite::State::Row) = state {
-    //     statement
-    //         .read::<String, usize>(0)
-    //         .map_or(None, |s| Some(s.parse::<usize>().unwrap()))
-    // } else if let Err(e) = state {
-    //     error!("Failed to fetch data for webhook {name}. Error {e}");
-    //     None
-    // } else {
-    //     None
-    // }
 }
 
-pub fn tag_by_name(session: &Session, name: &str, tag: &str) -> Option<String> {
+pub fn tag_id_by_name(session: &Session, webhook: &str, tag: &str) -> Option<usize> {
     let query = format!(
-        "SELECT id FROM {TAB_TAGS} WHERE {COL_WEBHOOK_NAME}=? AND {COL_WEBHOOK_TAG}=? LIMIT 1"
+        "SELECT id FROM {TAB_TAGS} WHERE {COL_WEBHOOK_NAME}=:webhook AND {COL_WEBHOOK_TAG}=:tag LIMIT 1"
     );
     let mut statement = session
         .connection
@@ -54,13 +43,27 @@ pub fn tag_by_name(session: &Session, name: &str, tag: &str) -> Option<String> {
         .expect("Static known case");
 
     statement
-        .bind((1, name))
+        .bind((":webhook", webhook))
         .expect("Static case, parsed input");
-    statement.bind((2, tag)).expect("Static case, parsed input");
-    statement.next().expect("Static query with known inputs");
     statement
-        .read::<String, usize>(0)
-        .map_or(None, |s| Some(s.parse::<String>().unwrap()))
+        .bind((":tag", tag))
+        .expect("Static case, parsed input");
+
+    let state = statement.next();
+
+    match state {
+        Ok(sqlite::State::Row) => statement.read::<String, usize>(0).map_or(None, |s| {
+            Some(s.parse::<usize>().expect("id are schema-assigned integers"))
+        }),
+        Err(e) => {
+            error!("Failed to fetch data for webhook {webhook}. Error {e}");
+            None
+        }
+        _ => {
+            info!("Webhook not found in database: {webhook}");
+            None
+        }
+    }
 }
 
 pub fn all_tags_by_webhook_name(
@@ -200,27 +203,48 @@ pub(crate) fn print_all_tags(session: &Session) -> Result<(), errors::Error> {
 pub mod test {
 
     #[test]
-    fn read_webhook_by_name() {
+    fn read_webhook_id_by_name() {
         let server = crate::tests::utils::start_wesad_with_test_db(None);
 
         crate::tests::database::insert_test_webhook_no_url(server.get_inner());
 
         let guard = server.get_inner().wait_lock();
-        let connection = guard.get_connection();
 
-        let id = super::webhook_by_name(&*guard, "astley", "status").unwrap();
+        let id = super::webhook_id_by_name(&guard, "astley", "status").unwrap();
         assert_eq!(id, 1);
     }
 
     #[test]
-    fn read_webhook_by_name_not_in_table() {
+    fn read_webhook_id_by_name_not_in_table() {
         let server = crate::tests::utils::start_wesad_with_test_db(None);
 
         crate::tests::database::insert_test_webhook_no_url(server.get_inner());
 
         let guard = server.get_inner().wait_lock();
-        let connection = guard.get_connection();
 
-        assert!(super::webhook_by_name(&*guard, "meow", "status").is_none());
+        assert!(super::webhook_id_by_name(&guard, "meow", "status").is_none());
+    }
+
+    #[test]
+    fn read_tag_id_by_name() {
+        let server = crate::tests::utils::start_wesad_with_test_db(None);
+
+        crate::tests::database::insert_test_tags(server.get_inner());
+
+        let guard = server.get_inner().wait_lock();
+
+        let id = super::tag_id_by_name(&guard, "astley", "never").unwrap();
+        assert_eq!(id, 1);
+    }
+
+    #[test]
+    fn read_tag_id_by_name_not_in_table() {
+        let server = crate::tests::utils::start_wesad_with_test_db(None);
+
+        crate::tests::database::insert_test_tags(server.get_inner());
+
+        let guard = server.get_inner().wait_lock();
+
+        assert!(super::tag_id_by_name(&guard, "meow", "book").is_none());
     }
 }
