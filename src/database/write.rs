@@ -1,4 +1,7 @@
-use crate::webhook::{self, WebhookDescriptor};
+use crate::{
+    errors::Error::SqliteErr,
+    webhook::{self, WebhookDescriptor},
+};
 
 use super::*;
 
@@ -51,7 +54,7 @@ pub(crate) fn drop_orphaned_values(session: &Session) -> Result<(), errors::Erro
 
 pub(crate) fn update_webhook_tag(
     session: &Session,
-    name: &str,
+    webhook: &str,
     tag: &str,
     value: &str,
 ) -> Result<(), errors::Error> {
@@ -62,20 +65,26 @@ pub(crate) fn update_webhook_tag(
             SET  
                 {COL_WEBHOOK_TAG_VALUE} = :value
             WHERE 
-                {COL_WEBHOOK_NAME}=:name 
+                {COL_WEBHOOK_NAME}=:webhook 
                 AND {COL_WEBHOOK_TAG}=:tag;
         "
     );
 
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind::<&[(_, sqlite::Value)]>(&[
-        (":value", value.into()),
-        (":name", name.into()),
-        (":tag", tag.into()),
-    ])?;
+    statement
+        .bind((":value", value))
+        .expect("Simple string slice");
+    statement
+        .bind((":webhook", webhook))
+        .expect("Simple string slice");
+    statement.bind((":tag", tag)).expect("Simple string slice");
 
-    statement.next()?;
+    let Ok(sqlite::State::Done) = statement.next() else {
+        return Err(errors::Error::DatabaseErr(format!(
+            "Failed to update webhook \"{webhook}\" with data \"{tag}\":\"{value}\""
+        )));
+    };
 
     Ok(())
 }
@@ -351,4 +360,37 @@ fn init_add_webhook_tag(
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use crate::tests;
+
+    #[test]
+    fn write_update_to_tag() {
+        let server = tests::utils::start_wesad_with_test_db(None);
+
+        tests::database::insert_test_tags(server.get_inner());
+
+        let service = server.get_inner().wait_lock();
+        super::update_webhook_tag(&service, "astley", "never", "gonna give you up").unwrap();
+        drop(service);
+
+        let value = tests::timeouts::tag_value(server.get_inner(), 5000, "astley", "never");
+        assert!(value.is_some());
+        assert_eq!(value.unwrap(), "gonna give you up");
+    }
+
+    #[test]
+    #[should_panic]
+    fn write_update_to_tag_not_in_table() {
+        let server = tests::utils::start_wesad_with_test_db(None);
+
+        tests::database::insert_test_tags(server.get_inner());
+
+        let service = server.get_inner().wait_lock();
+        super::update_webhook_tag(&service, "jax", "as", "maid").unwrap();
+        drop(service);
+
+        // Should time out and return None
+        let value = tests::timeouts::tag_value(server.get_inner(), 5000, "jax", "in");
+        assert!(value.is_some());
+    }
+}

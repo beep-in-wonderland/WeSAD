@@ -1,7 +1,7 @@
 use super::*;
 use wesad::database::*;
 
-pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -> String {
+pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -> Option<String> {
     let query = format!(
         "
         SELECT
@@ -18,13 +18,18 @@ pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -
         let connection = guard.get_connection();
 
         let mut statement = connection.prepare(&query).unwrap();
-        statement.next().unwrap();
 
-        let msg = statement.read::<String, usize>(0).unwrap();
+        let Ok(sqlite::State::Row) = statement.next() else {
+            continue;
+        };
+
+        let msg = statement
+            .read::<String, usize>(0)
+            .expect("Row is available and always parsable to a String");
 
         // Default message_id value is "0"
         if msg != "0" {
-            return msg;
+            return Some(msg);
         }
 
         // Manually drop the guard before sleeping
@@ -67,6 +72,8 @@ pub async fn check_for_tag_value(
         let Ok(sqlite::State::Row) = state else {
             continue;
         };
+
+        println!("Row found");
 
         let msg = statement
             .read::<String, usize>(0)
