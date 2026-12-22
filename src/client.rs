@@ -43,7 +43,6 @@ impl Client {
     /// # .with_logging_level(None)
     /// # .build();
     /// # std::thread::spawn(move || service.run().unwrap());
-    /// # std::thread::sleep(std::time::Duration::from_secs(1));
     /// let client = wesad::client::Client::new_from_addr("localhost:27015");
     /// # }
     /// ```

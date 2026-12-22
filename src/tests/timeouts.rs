@@ -1,9 +1,12 @@
 use super::*;
-use crate::tests::database;
+use crate::{database::WebhookColumns, tests::database};
 
-pub fn new_message_id(
+pub fn webhook_target_by_column(
     service: &Arc<wesad::service::ServiceInner>,
     timeout_millis: u64,
+    webhook: &str,
+    column: WebhookColumns,
+    target: &str,
 ) -> Option<String> {
     let timeout = tokio::time::Duration::from_millis(timeout_millis);
 
@@ -16,7 +19,7 @@ pub fn new_message_id(
             _ = &mut sleep => {
                 None
             }
-            msg = database::check_for_new_msg_id(service) => msg
+            msg = database::check_for_webhook_column_loop(service, webhook, &column, target) => msg
         }
     })
 }
@@ -38,7 +41,7 @@ pub fn tag_value(
             _ = &mut sleep => {
                 None
             }
-            value = database::check_for_tag_value(service, webhook, tag) => value
+            value = database::check_for_tag_value_loop(service, webhook, tag) => value
         }
     })
 }

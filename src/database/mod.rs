@@ -6,19 +6,92 @@ use crate::errors;
 use crate::logging::*;
 use crate::path::{Path, PathBuf};
 use sqlite::{self, Connection};
-pub const TAB_WEBHOOKS: &str = "webhooks";
-pub const COL_WEBHOOK_NAME: &str = "webhook";
-pub const COL_WEBHOOK_URL: &str = "url";
-pub const COL_WEBHOOK_TYPE: &str = "webhook_type";
-pub const COL_PATH: &str = "path";
-pub const COL_PERIOD: &str = "period";
-pub const COL_ORPHANED: &str = "orphaned";
-pub const COL_MESSAGE_ID: &str = "messageId";
-pub const COL_LAST: &str = "last";
+use std::fmt::Display;
 
-pub const TAB_TAGS: &str = "tags";
-pub const COL_WEBHOOK_TAG: &str = "tag";
-pub const COL_WEBHOOK_TAG_VALUE: &str = "value";
+const TAB_WEBHOOKS: &str = "webhooks";
+const COL_WEBHOOK_NAME: &str = "webhook";
+const COL_WEBHOOK_URL: &str = "url";
+const COL_WEBHOOK_TYPE: &str = "webhook_type";
+const COL_PATH: &str = "path";
+const COL_PERIOD: &str = "period";
+const COL_ORPHANED: &str = "orphaned";
+const COL_MESSAGE_ID: &str = "messageId";
+const COL_LAST: &str = "last";
+
+const TAB_TAGS: &str = "tags";
+const COL_WEBHOOK_TAG: &str = "tag";
+const COL_WEBHOOK_TAG_VALUE: &str = "value";
+
+#[allow(dead_code)]
+pub enum Tables {
+    Webhooks,
+    Tags,
+}
+
+impl Display for Tables {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match &self {
+            Self::Webhooks => TAB_WEBHOOKS,
+            Self::Tags => TAB_TAGS,
+        };
+
+        write!(f, "{}", s)
+    }
+}
+
+#[allow(dead_code)]
+pub enum WebhookColumns {
+    Id,
+    Webhook,
+    Url,
+    Type,
+    Path,
+    Period,
+    MessageId,
+    Last,
+    Orhpaned,
+}
+
+impl Display for WebhookColumns {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match &self {
+            Self::Id => "id",
+            Self::Webhook => COL_WEBHOOK_NAME,
+            Self::Url => COL_WEBHOOK_URL,
+            Self::Type => COL_WEBHOOK_TYPE,
+            Self::Path => COL_PATH,
+            Self::Period => COL_PERIOD,
+            Self::MessageId => COL_MESSAGE_ID,
+            Self::Last => COL_LAST,
+            Self::Orhpaned => COL_ORPHANED,
+        };
+
+        write!(f, "{}", s)
+    }
+}
+
+#[allow(dead_code)]
+pub enum TagColumns {
+    Id,
+    Webhook,
+    Tag,
+    Value,
+    Orphaned,
+}
+
+impl Display for TagColumns {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match &self {
+            Self::Id => "id",
+            Self::Webhook => COL_WEBHOOK_NAME,
+            Self::Tag => COL_WEBHOOK_TAG,
+            Self::Value => COL_WEBHOOK_TAG_VALUE,
+            Self::Orphaned => COL_ORPHANED,
+        };
+
+        write!(f, "{}", s)
+    }
+}
 
 pub struct Session {
     connection: sqlite::Connection,
