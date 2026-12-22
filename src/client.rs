@@ -41,7 +41,7 @@ impl Client {
     /// # .with_endpoint_ip(&wesad::EndpointIP::new("0.0.0.0").unwrap())
     /// # .with_endpoint_port(&wesad::EndpointPort::new(27015))
     /// # .with_logging_level(None)
-    /// # .build();
+    /// # .build().expect("Known clean config");
     /// # std::thread::spawn(move || service.run().unwrap());
     /// let client = wesad::client::Client::new_from_addr("localhost:27015");
     /// # }

@@ -37,7 +37,8 @@ pub fn start_wesad_with_test_db(logging: Option<wesad::logging::Level>) -> TestS
         .with_endpoint_port(&wesad::EndpointPort::new(0))
         .with_logging_level(logging)
         .with_testing_db()
-        .build();
+        .build()
+        .expect("Known clean config");
     let inner = Arc::clone(service.get_inner());
 
     let handle = std::thread::spawn(move || {

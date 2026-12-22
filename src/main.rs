@@ -4,7 +4,11 @@ use std::env::args;
 use std::str::FromStr;
 
 // lib import
-use wesad::{self, logging::Level};
+use wesad::{
+    self,
+    errors::Error::{DatabaseErr, SqliteErr},
+    logging::Level,
+};
 
 const HELP_TEXT: &str = r#"Usage: wesad [OPTION]
 Example: wesad -l warn
@@ -57,11 +61,17 @@ fn main() {
         return;
     }
 
-    let mut service = wesad::service::ServiceBuilder::new()
+    let service = wesad::service::ServiceBuilder::new()
         .with_logging_level(Some(cli_args.log_level))
         .with_endpoint_ip(&cli_args.ip)
         .with_endpoint_port(&cli_args.port)
         .build();
+
+    // Errors include a string that gets propagated up as needed
+    if let Err(e) = service {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
 
     // Exit early if we are only initializing the directories and files
     if cli_args.init_only {
@@ -69,7 +79,15 @@ fn main() {
     }
 
     // Otherwise, enter and run the service.
-    service.run().expect("Somethin real bad happened");
+    let run = service.expect("Just checked for errors above").run();
+
+    match run {
+        Ok(_) => unreachable!("The main running process should never exit intentionally"),
+        Err(e) => {
+            eprintln!("Unexpected fatal error during runtime: {e}");
+            std::process::exit(2);
+        }
+    }
 }
 
 fn parse_cli_args() -> Result<CLIArgs, Box<dyn error::Error>> {

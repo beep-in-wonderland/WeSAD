@@ -21,7 +21,8 @@ pub fn start_wesad_with_test_db(logging: Option<crate::logging::Level>) -> TestS
         .with_endpoint_port(&crate::EndpointPort::new(0))
         .with_logging_level(logging)
         .with_testing_db()
-        .build();
+        .build()
+        .expect("Known clean inputs");
     let inner = Arc::clone(service.get_inner());
 
     let handle = std::thread::spawn(move || {

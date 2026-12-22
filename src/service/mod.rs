@@ -67,14 +67,13 @@ impl ServiceBuilder {
         self
     }
 
-    pub fn build(&mut self) -> Service {
+    pub fn build(&mut self) -> Result<Service, errors::Error> {
         Service::new(
             self.log_level,
             std::mem::take(&mut self.endpoint_ip),
             self.endpoint_port,
             self.testing_db,
         )
-        .expect("Sanitized inputs")
     }
 }
 
@@ -120,8 +119,7 @@ impl Service {
         } else {
             debug!("Using persistent database");
             // Otherwise, initialize based on regular location
-            database::Session::init(paths.get_persist())
-                .expect("An unexpected error occurred initializing the database.")
+            database::Session::init(paths.get_persist())?
         };
 
         // Init the IP:port endpoint
