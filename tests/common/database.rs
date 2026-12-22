@@ -45,7 +45,8 @@ pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -
         drop(statement);
         drop(guard);
 
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+        dbg!("looping...");
+        tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
     }
 }
 
@@ -61,7 +62,9 @@ pub async fn check_for_tag_value(
         FROM
             {TAB_TAGS}
         WHERE
-            {COL_WEBHOOK_NAME} = \"{webhook}\"
+            {COL_WEBHOOK_NAME} = '{webhook}'
+        AND 
+            {COL_WEBHOOK_TAG} = '{tag}'
         "
     );
 

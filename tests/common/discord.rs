@@ -102,7 +102,7 @@ fn run_listener(tx_port: Sender<String>, response_type: ResponseType) {
             .send(format!("{port}"))
             .expect("MPSC should be able to receive");
 
-        println!("Mock server starting on port {port}"); // This is firing
+        println!("Mock Discord server starting on port {port}"); // This is firing
         // Run the webserver
         if let Err(e) = axum::serve(listener, router).await {
             panic!("Discord mock API failed with error {e}") // This is not printing

@@ -40,10 +40,28 @@ fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     let rt = tokio::runtime::Runtime::new().unwrap();
 
     loop {
+        // Putting the thread to sleep at the top is an unfortunate requirement
+        // to simplify the `continue` logic for the service at the cost of some
+        // startup performance. This mostly affects timing for tests.
+        debug!(
+            "Putting updater thread to sleep for {} seconds",
+            &sleep_duration_millis / 1000
+        );
+        thread::sleep(std::time::Duration::from_millis(sleep_duration_millis));
+
         debug!("Starting updater loop iteration");
 
-        let webhooks = database::read::all_status_descriptors(&service.wait_lock())
-            .expect("Fatal: The database cannot be read.");
+        let webhooks_result = database::read::all_status_descriptors(&service.wait_lock());
+
+        if webhooks_result.is_none() {
+            continue;
+        }
+
+        let webhooks = webhooks_result.expect("Just checked");
+
+        if webhooks.is_empty() {
+            continue;
+        }
 
         now_millis = chrono::Utc::now().timestamp_millis();
         sleep_target_timestamp = 1 << 60; // A big number to start with
@@ -85,14 +103,6 @@ fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
                 )
             }
         }
-
-        // With the shortest next sleep target found, put the thread to sleep
-        // for that long
-        debug!(
-            "Putting updater thread to sleep for {} seconds",
-            &sleep_duration_millis / 1000
-        );
-        thread::sleep(std::time::Duration::from_millis(sleep_duration_millis));
     }
 }
 
