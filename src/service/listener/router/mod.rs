@@ -3,7 +3,7 @@ use super::*;
 use axum::{
     extract::{Json, Path, State},
     http::StatusCode,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 
 // mod api;

@@ -5,6 +5,7 @@ pub(crate) mod write;
 use crate::errors;
 use crate::logging::*;
 use crate::path::{Path, PathBuf};
+use serde::Deserialize;
 use sqlite::{self, Connection};
 use std::fmt::Display;
 
@@ -90,6 +91,21 @@ impl Display for TagColumns {
         };
 
         write!(f, "{}", s)
+    }
+}
+
+#[derive(Deserialize)]
+pub struct TagValue {
+    pub tag: String,
+    pub value: String,
+}
+
+impl TagValue {
+    pub fn new(tag: &str, value: &str) -> Self {
+        TagValue {
+            tag: tag.to_string(),
+            value: value.to_string(),
+        }
     }
 }
 

@@ -139,7 +139,7 @@ pub fn insert_test_tags(service: &Arc<wesad::service::ServiceInner>) {
         {}
     )
     VALUES
-        ('astley', 'never', '0', 0)
+        ('astley', 'never', 'gonna give you up', 0)
     ",
         Tables::Tags,
         TagColumns::Webhook,

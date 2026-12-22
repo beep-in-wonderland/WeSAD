@@ -27,7 +27,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
     ) -> Result<(), errors::Error> {
         for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
-            if let Some(_mytag) = read::tag_id_by_name(session, self.get_name(), tag) {
+            if let Some(_mytag) = read::tag_value(session, self.get_name(), tag) {
                 debug!("Updating [{}]-[{}]", self.get_name(), tag);
                 init_update_webhook_tag(&session.connection, self.get_name(), tag)?;
             } else {
@@ -242,7 +242,11 @@ fn drop_orphaned_values_from_table(
     let query = format!("DELETE FROM {} WHERE orphaned = 1", table);
     let mut statement = connection.prepare(query)?;
 
-    statement.next()?;
+    let Ok(_) = statement.next() else {
+        return Err(DatabaseErr(format!(
+            "Failed to remove orhpaned values from {table}"
+        )));
+    };
 
     debug!("Dropped orpaned values from {}", table);
     Ok(())

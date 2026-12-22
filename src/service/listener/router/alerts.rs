@@ -2,8 +2,8 @@ use super::*;
 
 pub(super) fn router(service: Arc<ServiceInner>) -> axum::Router<Arc<ServiceInner>> {
     axum::Router::new()
-        .route("/{webhook}", post(post_alert))
         .with_state(Arc::clone(&service))
+        .route("/{webhook}", post(post_alert))
 }
 
 async fn post_alert(
@@ -25,7 +25,7 @@ async fn post_alert(
     //
     // ALSO TODO All the database errors need to be handled better instead of unwrap()
 
-    let alert = database::read::alert_webhook(&service.wait_lock(), &webhook).unwrap();
+    let alert = database::read::alert_descriptor(&service.wait_lock(), &webhook).unwrap();
 
     let payload_component = json::object! {
         id: 349329185,

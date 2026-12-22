@@ -1,12 +1,12 @@
 use super::*;
 
+use crate::database::TagValue;
 use crate::errors::Error::HttpErr;
 use crate::webhook::WebhookDescriptor;
 
 use json::{self};
 use reqwest;
 
-use std::collections::HashMap;
 use std::ops::Not;
 use std::thread;
 
@@ -42,7 +42,7 @@ fn update_loop(service: Arc<ServiceInner>) -> Result<(), errors::Error> {
     loop {
         debug!("Starting updater loop iteration");
 
-        let webhooks = database::read::status_webhooks(&service.wait_lock())
+        let webhooks = database::read::all_status_descriptors(&service.wait_lock())
             .expect("Fatal: The database cannot be read.");
 
         now_millis = chrono::Utc::now().timestamp_millis();
@@ -204,29 +204,27 @@ fn update_content_string(
     content: &mut String,
     name: &str,
 ) -> Result<(), errors::Error> {
-    let tag_map = database::read::all_tags_by_webhook_name(&service.wait_lock(), name)?;
+    let tag_map = database::read::all_tags_by_webhook_name(&service.wait_lock(), name);
 
-    do_tag_replacements(tag_map, content)?;
+    if tag_map.is_none() {
+        return Ok(());
+    }
 
+    do_tag_replacements(tag_map.expect("None was checked above"), content);
     Ok(())
 }
 
 /// Performs in-place replacement of values in `content` by searching for
 /// instances of `"$$key$$"` and replacing it with `"value"` for all
 /// `"key" : "value"` pairs in `map`.
-pub(super) fn do_tag_replacements(
-    map: HashMap<String, String>,
-    content: &mut String,
-) -> Result<(), errors::Error> {
+pub(super) fn do_tag_replacements(map: Vec<TagValue>, content: &mut String) {
     let mut temp: String = content.clone();
 
-    for (k, v) in map.iter() {
-        temp = temp.replace(&format!("$${k}$$"), v);
+    for tag_value in map {
+        temp = temp.replace(&format!("$${}$$", tag_value.tag), &tag_value.value);
     }
 
     content.clone_from(&temp);
-
-    Ok(())
 }
 
 pub(super) async fn http_post_new_webhook<T, S>(

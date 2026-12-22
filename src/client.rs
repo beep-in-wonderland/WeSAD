@@ -3,7 +3,7 @@ use super::*;
 use axum::http::StatusCode;
 use json::object;
 
-pub use crate::service::listener::TagValue;
+pub use database::TagValue;
 
 pub struct Client {
     endpoint: String,
@@ -66,7 +66,7 @@ impl Client {
     /// This function will attempt to update the WeSAD server pointed to by this
     /// client instance. Under the hood, it is sending an HTTP POST with the tag
     /// data to the `/tags/{webhook}` API endpoint.
-    pub fn send_tags(&self, webhook: &str, tags: Vec<service::listener::TagValue>) {
+    pub fn send_tags(&self, webhook: &str, tags: Vec<TagValue>) {
         let mut json = Client::build_json_status_template(webhook);
         json["content"] = json::array![];
 

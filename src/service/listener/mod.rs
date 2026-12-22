@@ -1,6 +1,7 @@
 use super::*;
 
 use crate::Display;
+use database::TagValue;
 use serde::Deserialize;
 
 pub(crate) mod router;
@@ -45,21 +46,6 @@ impl Display for StatusUpdate {
         values:{}",
             self.webhook, values_str
         )
-    }
-}
-
-#[derive(Deserialize)]
-pub struct TagValue {
-    pub tag: String,
-    pub value: String,
-}
-
-impl TagValue {
-    pub fn new(tag: &str, value: &str) -> Self {
-        TagValue {
-            tag: tag.to_string(),
-            value: value.to_string(),
-        }
     }
 }
 

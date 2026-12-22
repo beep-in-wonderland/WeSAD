@@ -2,9 +2,10 @@ use super::*;
 
 pub(super) fn router(service: Arc<ServiceInner>) -> axum::Router<Arc<ServiceInner>> {
     axum::Router::new()
-        .route("/health", get(get_health))
         .with_state(Arc::clone(&service))
+        .route("/health", get(get_health))
         .route("/reload", post(post_reload))
+        .route("/orphans", delete(delete_orphans))
 }
 
 async fn post_reload(State(service): State<Arc<ServiceInner>>) -> StatusCode {
@@ -27,4 +28,12 @@ async fn get_health(State(service): State<Arc<ServiceInner>>) -> StatusCode {
     info!("{buf}");
 
     StatusCode::OK
+}
+
+async fn delete_orphans(State(service): State<Arc<ServiceInner>>) -> StatusCode {
+    let result = database::write::drop_orphaned_values(&service.wait_lock());
+    if result.is_ok() {
+        return StatusCode::OK;
+    }
+    StatusCode::INTERNAL_SERVER_ERROR
 }
