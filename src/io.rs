@@ -354,6 +354,8 @@ pub(crate) fn webhooks_parse_all_configs(
             continue;
         }
 
+        debug!("Config captures: {}", captures.iter().len());
+
         let (file_path, file_name, file_ext) = parser_extract_regex_captures(&captures);
 
         // Match on the third capture group, the extension
@@ -364,7 +366,7 @@ pub(crate) fn webhooks_parse_all_configs(
         };
 
         if let Err(e) = result {
-            warn!("Failed to parse {file_name}.{file_ext}: {e}");
+            warn!("Failed to parse {file_name}{file_ext}: {e}");
         }
     }
     debug!("Parsing finished");
@@ -425,8 +427,6 @@ fn parser_alert_config(
     let conf_str: &String = &open_as_string(path, name, ".alert")?;
     let conf_json = json::parse(conf_str)?;
 
-    parser_validate_config(&conf_json, name)?;
-
     let alert = webhook::AlertDescriptor::new(
         name.to_string(),
         conf_json["url"].to_string(),
@@ -444,7 +444,7 @@ fn parser_status_config(
     let conf_str: &String = &open_as_string(path, name, ".status")?;
     let conf_json = json::parse(conf_str)?;
 
-    parser_validate_config(&conf_json, name)?;
+    parser_validate_status_config(&conf_json, name)?;
 
     // Check if a message_id was provided in the config
     let msg_id = if conf_json["msg_id"].is_null() {
@@ -480,13 +480,13 @@ fn parser_status_config(
     Ok(())
 }
 
-fn parser_validate_config(json_data: &JsonValue, name: &str) -> Result<(), errors::Error> {
+fn parser_validate_status_config(json_data: &JsonValue, name: &str) -> Result<(), errors::Error> {
     if json_data["webhook"].to_string().as_str() != name {
-        warn!(
+        return Err(ConfigErr(format!(
             "Could not parse {}.status - File name {} does not match webhook name {name}",
             name,
             json_data["webhook"].to_string().as_str()
-        );
+        )));
     }
 
     if json_data["url"].is_string() {
