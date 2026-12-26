@@ -419,7 +419,6 @@ fn parser_alert_config(
     name: &str,
 ) -> Result<(), errors::Error> {
     let conf_str: &String = &open_as_string(path, name, ".alert")?;
-
     let conf_json = json::parse(conf_str)?;
 
     parser_validate_config(&conf_json, name)?;
@@ -459,7 +458,7 @@ fn parser_status_config(
     ))?;
 
     let status = webhook::StatusDescriptor::new(
-        name.to_string(),
+        conf_json["name"].to_string(),
         conf_json["url"].to_string(),
         path.to_string(),
         period,
@@ -478,6 +477,20 @@ fn parser_status_config(
 }
 
 fn parser_validate_config(json_data: &JsonValue, name: &str) -> Result<(), errors::Error> {
+    if json_data["name"] != name {
+        warn!(
+            "Could not parse {}.status - File name does not match webhook name",
+            name
+        );
+    }
+
+    if json_data["name"] != name {
+        warn!(
+            "Could not parse {}.status - File name does not match webhook name",
+            name
+        );
+    }
+
     if json_data["url"].is_string() {
     } else {
         ConfigErr(format!("{}.status: invalid webhook url.", name));
