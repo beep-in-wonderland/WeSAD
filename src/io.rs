@@ -357,11 +357,15 @@ pub(crate) fn webhooks_parse_all_configs(
         let (file_path, file_name, file_ext) = parser_extract_regex_captures(&captures);
 
         // Match on the third capture group, the extension
-        match file_ext.as_str() {
+        let result = match file_ext.as_str() {
             ".alert" => parser_alert_config(service, &file_path, &file_name),
             ".status" => parser_status_config(service, &file_path, &file_name),
             _ => unreachable!("Regex capture should only allow above options"),
-        }?;
+        };
+
+        if let Err(e) = result {
+            warn!("Failed to parse {file_name}.{file_ext}: {e}");
+        }
     }
     debug!("Parsing finished");
     Ok(())
@@ -437,6 +441,7 @@ fn parser_status_config(
     path: &str,
     name: &str,
 ) -> Result<(), errors::Error> {
+    dbg!(path, name);
     let conf_str: &String = &open_as_string(path, name, ".status")?;
     let conf_json = json::parse(conf_str)?;
 
@@ -458,7 +463,7 @@ fn parser_status_config(
     ))?;
 
     let status = webhook::StatusDescriptor::new(
-        conf_json["name"].to_string(),
+        conf_json["webhook"].to_string(),
         conf_json["url"].to_string(),
         path.to_string(),
         period,
@@ -469,6 +474,7 @@ fn parser_status_config(
     // Find all the tags in the associated .tags file
     let tags = parser_status_tags(path, name)?;
 
+    dbg!("Two");
     // Write the webhooks and tags to the respective tables
     status.write_to_webhooks_table(&service.wait_lock())?;
     status.write_to_tags_table(&tags, &service.wait_lock())?;
@@ -477,17 +483,11 @@ fn parser_status_config(
 }
 
 fn parser_validate_config(json_data: &JsonValue, name: &str) -> Result<(), errors::Error> {
-    if json_data["name"] != name {
+    if json_data["webhook"].to_string().as_str() != name {
         warn!(
-            "Could not parse {}.status - File name does not match webhook name",
-            name
-        );
-    }
-
-    if json_data["name"] != name {
-        warn!(
-            "Could not parse {}.status - File name does not match webhook name",
-            name
+            "Could not parse {}.status - File name {} does not match webhook name {name}",
+            name,
+            json_data["webhook"].to_string().as_str()
         );
     }
 

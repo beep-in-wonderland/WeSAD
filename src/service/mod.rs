@@ -150,7 +150,7 @@ impl Service {
             // Read configs and store data in db
             if let Err(e) = io::webhooks_parse_all_configs(&self.inner) {
                 error!(
-                    "Error occurred reading webhook configs. Consider investigating\
+                    "Error occurred reading webhook configs. Consider investigating \
                     and restarting the daemon: {e}"
                 );
             }
