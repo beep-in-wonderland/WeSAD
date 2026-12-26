@@ -441,7 +441,6 @@ fn parser_status_config(
     path: &str,
     name: &str,
 ) -> Result<(), errors::Error> {
-    dbg!(path, name);
     let conf_str: &String = &open_as_string(path, name, ".status")?;
     let conf_json = json::parse(conf_str)?;
 
@@ -474,7 +473,6 @@ fn parser_status_config(
     // Find all the tags in the associated .tags file
     let tags = parser_status_tags(path, name)?;
 
-    dbg!("Two");
     // Write the webhooks and tags to the respective tables
     status.write_to_webhooks_table(&service.wait_lock())?;
     status.write_to_tags_table(&tags, &service.wait_lock())?;
