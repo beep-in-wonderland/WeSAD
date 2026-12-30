@@ -36,4 +36,7 @@ pub enum Error {
 
     #[error("Endpoint Error: {0}")]
     EndpointErr(String),
+
+    #[error("Database error: {0}")]
+    DatabaseErr(String),
 }

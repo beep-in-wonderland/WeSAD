@@ -28,24 +28,25 @@ pub async fn check_for_new_msg_id(session: &Arc<wesad::service::ServiceInner>) -
     );
 
     loop {
-        let guard = session.wait_lock();
-        let connection = guard.get_connection();
+        {
+            let guard = session.wait_lock();
+            let connection = guard.get_connection();
 
-        let mut statement = connection.prepare(&query).unwrap();
-        statement.next().unwrap();
+            let mut statement = connection.prepare(&query).unwrap();
+            statement.next().unwrap();
 
-        let msg = statement.read::<String, usize>(0).unwrap();
+            let msg = statement.read::<String, usize>(0).unwrap();
 
-        // Default message_id value is "0"
-        if msg != "0" {
-            return msg;
+            // Default message_id value is "0"
+            if msg != "0" {
+                return msg;
+            }
+
+            // Manually drop the guard before sleeping
+            drop(statement);
+            drop(guard);
         }
-
-        // Manually drop the guard before sleeping
-        drop(statement);
-        drop(guard);
-
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+        tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
     }
 }
 
@@ -61,30 +62,33 @@ pub async fn check_for_tag_value(
         FROM
             {TAB_TAGS}
         WHERE
-            {COL_WEBHOOK_NAME} = \"{webhook}\"
+            {COL_WEBHOOK_NAME} = '{webhook}'
+        AND 
+            {COL_WEBHOOK_TAG} = '{tag}'
         "
     );
 
     loop {
-        let guard = session.wait_lock();
-        let connection = guard.get_connection();
+        {
+            let guard = session.wait_lock();
+            let connection = guard.get_connection();
 
-        let mut statement = connection.prepare(&query).unwrap();
-        statement.next().unwrap();
+            let mut statement = connection.prepare(&query).unwrap();
+            statement.next().unwrap();
 
-        let msg = statement
-            .read::<String, usize>(0)
-            .unwrap_or("0".to_string());
+            let msg = statement
+                .read::<String, usize>(0)
+                .unwrap_or("0".to_string());
 
-        // Default message_id value is "0"
-        if msg != "0" {
-            return msg;
+            // Default message_id value is "0"
+            if msg != "0" {
+                return msg;
+            }
+
+            // Manually drop the guard before sleeping
+            drop(statement);
+            drop(guard);
         }
-
-        // Manually drop the guard before sleeping
-        drop(statement);
-        drop(guard);
-
         tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
     }
 }

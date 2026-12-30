@@ -10,7 +10,6 @@ pub fn new_message_id(
     rt.block_on(async {
         let sleep = tokio::time::sleep(timeout);
         tokio::pin!(sleep);
-
         tokio::select! {
             _ = &mut sleep => {
                 panic!("Message id timed out after 5sec");

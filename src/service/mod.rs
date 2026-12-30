@@ -157,10 +157,9 @@ impl Service {
         }
 
         // Lock the session mutex and drop all orphaned values
-        let session = self.inner.session.lock().expect("poisoned");
-        database::read::print_all_tags(&session)?;
-        database::write::drop_orphaned_values(&session)?;
-        drop(session);
+        // let session = self.inner.session.lock().expect("poisoned");
+        // database::write::drop_orphaned_values(&session)?;
+        // drop(session);
 
         debug!("Starting thread handles");
         let (mut updater_handle, mut listener_handle) = self.get_runtime_threads()?;

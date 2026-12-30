@@ -1,10 +1,18 @@
-use crate::webhook::{self, WebhookDescriptor};
+use crate::{
+    errors::Error::DatabaseErr,
+    webhook::{self, WebhookDescriptor},
+};
 
 use super::*;
 
 impl webhook::WriteToWebhooks for webhook::StatusDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
+        match read::webhook_column(
+            session,
+            self.get_name(),
+            &WebhookColumns::Id,
+            self.get_type(),
+        ) {
             Some(_) => init_update_status_webhook(&session.connection, self),
             None => init_add_status_webhook(&session.connection, self),
         }
@@ -19,7 +27,7 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
     ) -> Result<(), errors::Error> {
         for tag in tags {
             // If the tag is already in the db table, update it. Otherwise, add it.
-            if let Some(_mytag) = read::tag_by_name(session, self.get_name(), tag) {
+            if let Some(_mytag) = read::tag_value(session, self.get_name(), tag) {
                 debug!("Updating [{}]-[{}]", self.get_name(), tag);
                 init_update_webhook_tag(&session.connection, self.get_name(), tag)?;
             } else {
@@ -34,7 +42,12 @@ impl webhook::WriteToTags for webhook::StatusDescriptor {
 
 impl webhook::WriteToWebhooks for webhook::AlertDescriptor {
     fn write_to_webhooks_table(&self, session: &super::Session) -> Result<(), errors::Error> {
-        match read::webhook_by_name(session, self.get_name(), &self.get_type().to_string()) {
+        match read::webhook_column(
+            session,
+            self.get_name(),
+            &WebhookColumns::Id,
+            self.get_type(),
+        ) {
             Some(_) => init_update_alert_webhook(&session.connection, self),
             None => init_add_alert_webhook(&session.connection, self),
         }
@@ -51,40 +64,85 @@ pub(crate) fn drop_orphaned_values(session: &Session) -> Result<(), errors::Erro
 
 pub(crate) fn update_webhook_tag(
     session: &Session,
-    name: &str,
+    webhook: &str,
     tag: &str,
     value: &str,
 ) -> Result<(), errors::Error> {
+    if read::tag_value(session, webhook, tag).is_none() {
+        return Err(DatabaseErr(format!(
+            "Attempted to update unknown tag \"{tag}\" for webhook \"{webhook}\". Aborting."
+        )));
+    }
+
+    let orphaned: u8 = if read::webhook_column(
+        session,
+        webhook,
+        &WebhookColumns::Id,
+        webhook::WebhookType::Status,
+    )
+    .is_none()
+    {
+        warn!(
+            "Attempting to update tag \"{tag}\" for an unknown webhook \"{webhook}\". This tag will become orphaned upon write."
+        );
+        1
+    } else {
+        0
+    };
+
     let query = format!(
         "
             UPDATE 
                 {TAB_TAGS} 
             SET  
-                {COL_WEBHOOK_TAG_VALUE} = :value
+                {COL_WEBHOOK_TAG_VALUE} = :value,
+                {COL_ORPHANED} = :orphaned
             WHERE 
-                {COL_WEBHOOK_NAME}=:name 
+                {COL_WEBHOOK_NAME}=:webhook 
                 AND {COL_WEBHOOK_TAG}=:tag;
         "
     );
 
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind::<&[(_, sqlite::Value)]>(&[
-        (":value", value.into()),
-        (":name", name.into()),
-        (":tag", tag.into()),
-    ])?;
+    statement
+        .bind((":value", value))
+        .expect("Simple string slice");
+    statement
+        .bind((":orphaned", orphaned.to_string().as_str()))
+        .expect("u8 can be parsed to str");
+    statement
+        .bind((":webhook", webhook))
+        .expect("Simple string slice");
+    statement.bind((":tag", tag)).expect("Simple string slice");
 
-    statement.next()?;
+    let Ok(sqlite::State::Done) = statement.next() else {
+        return Err(errors::Error::DatabaseErr(format!(
+            "Failed to update webhook \"{webhook}\" with data \"{tag}\":\"{value}\""
+        )));
+    };
 
     Ok(())
 }
 
 pub(crate) fn update_webhook_msg_id(
     session: &Session,
-    name: &str,
+    webhook: &str,
     msg_id: &str,
 ) -> Result<(), errors::Error> {
+    if read::webhook_column(
+        session,
+        webhook,
+        &WebhookColumns::Id,
+        webhook::WebhookType::Status,
+    )
+    .is_none()
+    {
+        return Err(DatabaseErr(format!(
+            "Attempted to update message id for unknown webhook \"{webhook}\". Aborting."
+        )));
+    };
+
     let query = format!(
         "
             UPDATE 
@@ -95,42 +153,74 @@ pub(crate) fn update_webhook_msg_id(
                 {COL_WEBHOOK_NAME}=:name
             AND
                 {COL_WEBHOOK_TYPE} = 'status'
+                {COL_WEBHOOK_NAME} = :webhook 
         "
     );
 
     let mut statement = session.connection.prepare(query).unwrap();
 
     statement
-        .bind::<&[(_, sqlite::Value)]>(&[(":value", msg_id.into()), (":name", name.into())])?;
+        .bind((":value", msg_id))
+        .expect("Simple string slice");
+    statement
+        .bind((":webhook", webhook))
+        .expect("Simple string slice");
 
-    statement.next()?;
+    let Ok(_) = statement.next() else {
+        return Err(DatabaseErr(format!(
+            "Error updating message id \"{msg_id}\" for webhook \"{webhook}\""
+        )));
+    };
 
     Ok(())
 }
 
 pub(crate) fn update_webhook_last(
     session: &Session,
-    name: &str,
+    webhook: &str,
     last: &str,
 ) -> Result<(), errors::Error> {
+    if read::webhook_column(
+        session,
+        webhook,
+        &WebhookColumns::Last,
+        webhook::WebhookType::Status,
+    )
+    .is_none()
+    {
+        return Err(DatabaseErr(format!(
+            "Attempted to update message id for unknown webhook \"{webhook}\". Aborting."
+        )));
+    };
+
     let query = format!(
         "
             UPDATE 
                 {TAB_WEBHOOKS} 
             SET  
-                {COL_LAST} = :value
+                {COL_LAST} = :last
             WHERE 
                 {COL_WEBHOOK_NAME}=:name
             AND                
                 {COL_WEBHOOK_TYPE} = 'status'
+                {COL_WEBHOOK_NAME}=:webhook 
         "
     );
 
     let mut statement = session.connection.prepare(query).unwrap();
 
-    statement.bind::<&[(_, sqlite::Value)]>(&[(":value", last.into()), (":name", name.into())])?;
+    statement
+        .bind((":last", last))
+        .expect("Simple string slice");
+    statement
+        .bind((":webhook", webhook))
+        .expect("Simple string slice");
 
-    statement.next()?;
+    let Ok(_) = statement.next() else {
+        return Err(DatabaseErr(format!(
+            "Error updating last execution for webhook \"{webhook}\""
+        )));
+    };
 
     Ok(())
 }
@@ -158,7 +248,11 @@ fn drop_orphaned_values_from_table(
     let query = format!("DELETE FROM {} WHERE orphaned = 1", table);
     let mut statement = connection.prepare(query)?;
 
-    statement.next()?;
+    let Ok(_) = statement.next() else {
+        return Err(DatabaseErr(format!(
+            "Failed to remove orhpaned values from {table}"
+        )));
+    };
 
     debug!("Dropped orpaned values from {}", table);
     Ok(())
@@ -360,38 +454,124 @@ fn init_add_webhook_tag(
 
     statement.bind::<&[(_, sqlite::Value)]>(&[(":name", name.into()), (":tag", tag.into())])?;
 
-    statement.next()?;
+    statement.next().unwrap();
 
     Ok(())
 }
 
 #[cfg(test)]
-pub mod tests {
-    use crate::database::*;
-    use std::sync::Arc;
+mod tests {
+    use crate::database::{WebhookColumns, read};
+    use crate::{errors::Error::DatabaseErr, tests};
 
-    pub fn insert_test_webhook_no_url(session: &Arc<crate::service::ServiceInner>) {
-        let query = format!(
-            "
-    INSERT INTO {TAB_WEBHOOKS}
-        (
-            {COL_WEBHOOK_NAME}, 
-            {COL_WEBHOOK_URL}, 
-            {COL_WEBHOOK_TYPE},
-            {COL_PATH}, 
-            {COL_PERIOD}, 
-            {COL_ORPHANED}, 
-            {COL_LAST}, 
-            {COL_MESSAGE_ID}
-        ) 
-            VALUES ('astley', ':test:', 'status', ':test:', 1000, 0, 0, 0)"
+    #[test]
+    fn write_update_to_tag() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_webhook_no_url(server.get_inner());
+        tests::database::insert_test_tags(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        super::update_webhook_tag(&service, "astley", "never", "gonna give you up").unwrap();
+        drop(service);
+
+        // Assert
+        let value = tests::timeouts::tag_value(server.get_inner(), 5000, "astley", "never");
+        assert!(value.is_some());
+        assert_eq!(value.unwrap(), "gonna give you up");
+    }
+
+    #[test]
+    fn write_update_to_tag_valid_webhook_invalid_tag() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_tags(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        let result = super::update_webhook_tag(&service, "astley", "caine", "digital circus");
+
+        // Assert
+        assert!(matches!(result, Err(DatabaseErr(_))));
+    }
+
+    #[test]
+    fn write_update_to_tag_invalid_webhook() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_tags(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        let result = super::update_webhook_tag(&service, "grunkle stan", "caine", "digital circus");
+
+        // Assert
+        assert!(matches!(result, Err(DatabaseErr(_))));
+    }
+
+    #[test]
+    fn write_update_message_id() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_webhook_no_url(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        super::update_webhook_msg_id(&service, "astley", "bastley").unwrap();
+
+        // Assert
+        let result = read::webhook_column(
+            &service,
+            "astley",
+            &WebhookColumns::MessageId,
+            crate::webhook::WebhookType::Status,
         );
+        assert_eq!(result.unwrap(), "bastley");
+    }
 
-        // Acquire the lock on the shared db connection
-        let guard = session.wait_lock();
-        let connection = guard.get_connection();
+    #[test]
+    fn write_update_message_id_invalid_webhook() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_webhook_no_url(server.get_inner());
 
-        let mut statement = connection.prepare(query).unwrap();
-        statement.next().unwrap();
+        // Execute
+        let service = server.get_inner().wait_lock();
+        let result = super::update_webhook_msg_id(&service, "caine", "digital circus");
+
+        // Assert
+        assert!(matches!(result, Err(DatabaseErr(_))));
+    }
+
+    #[test]
+    fn write_update_webhook_last() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_webhook_no_url(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        super::update_webhook_last(&service, "astley", "bastley").unwrap();
+        drop(service);
+
+        // Assert
+
+        // let result = tests::database::check(server.get_inner(), "astley");
+        // assert_eq!(result.unwrap(), "bastley");
+    }
+
+    #[test]
+    fn write_update_message_last_invalid_webhook() {
+        // Assemble
+        let server = tests::utils::start_wesad_with_test_db(None);
+        tests::database::insert_test_webhook_no_url(server.get_inner());
+
+        // Execute
+        let service = server.get_inner().wait_lock();
+        let result = super::update_webhook_msg_id(&service, "caine", "digital circus");
+
+        // Assert
+        assert!(matches!(result, Err(DatabaseErr(_))));
     }
 }

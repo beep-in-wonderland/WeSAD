@@ -84,7 +84,7 @@ impl TryFrom<&str> for EndpointAddress {
     type Error = errors::Error;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let s: Vec<&str> = value.split(':').collect();
-        if s.len() >= 2 || s.len() == 0 {
+        if s.len() >= 2 || s.is_empty() {
             return Err(EndpointErr(
                 "Incorrectly formatted server endpoint. Please check your config.".to_string(),
             ));

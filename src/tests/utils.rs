@@ -28,5 +28,9 @@ pub fn start_wesad_with_test_db(logging: Option<crate::logging::Level>) -> TestS
         service.run().expect("WeSAD instance failed unexpectedly");
     });
 
+    // Allow some time for the server to spin up before testing routines try and lock
+    // the mutexes
+    std::thread::sleep(std::time::Duration::from_millis(500));
+
     TestServer { inner, handle }
 }
