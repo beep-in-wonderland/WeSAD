@@ -92,7 +92,9 @@ pub(crate) fn update_webhook_msg_id(
             SET  
                 {COL_MESSAGE_ID} = :value
             WHERE 
-                {COL_WEBHOOK_NAME}=:name 
+                {COL_WEBHOOK_NAME}=:name
+            AND
+                {COL_WEBHOOK_TYPE} = 'status'
         "
     );
 
@@ -118,7 +120,9 @@ pub(crate) fn update_webhook_last(
             SET  
                 {COL_LAST} = :value
             WHERE 
-                {COL_WEBHOOK_NAME}=:name 
+                {COL_WEBHOOK_NAME}=:name
+            AND                
+                {COL_WEBHOOK_TYPE} = 'status'
         "
     );
 
@@ -218,12 +222,13 @@ fn init_update_status_webhook(
                 {TAB_WEBHOOKS} 
             SET
                 {COL_WEBHOOK_URL}=:url, 
-                {COL_WEBHOOK_TYPE}='status',
                 {COL_PATH}=:path,
                 {COL_PERIOD}=:period, 
                 {COL_ORPHANED}=0
             WHERE 
-                {COL_WEBHOOK_NAME} = :name;
+                {COL_WEBHOOK_NAME} = :name
+            AND
+                {COL_WEBHOOK_TYPE} = 'status'
         "
     );
 
@@ -249,8 +254,17 @@ fn init_add_alert_webhook(
 ) -> Result<(), errors::Error> {
     let query = format!(
         "INSERT INTO 
-            {TAB_WEBHOOKS} ({COL_WEBHOOK_NAME}, {COL_WEBHOOK_URL}, {COL_WEBHOOK_TYPE},
-            {COL_PATH}, {COL_PERIOD}, {COL_ORPHANED}, {COL_LAST}, {COL_MESSAGE_ID}) 
+            {TAB_WEBHOOKS} 
+        (
+            {COL_WEBHOOK_NAME}, 
+            {COL_WEBHOOK_URL}, 
+            {COL_WEBHOOK_TYPE},
+            {COL_PATH}, 
+            {COL_PERIOD}, 
+            {COL_ORPHANED}, 
+            {COL_LAST}, 
+            {COL_MESSAGE_ID}
+        ) 
             VALUES (:name, :url, 'alert', :path, 0, 0, 0, 0)"
     );
 
@@ -281,11 +295,12 @@ fn init_update_alert_webhook(
                 {TAB_WEBHOOKS} 
             SET
                 {COL_WEBHOOK_URL}=:url, 
-                {COL_WEBHOOK_TYPE}='alert',
                 {COL_PATH}=:path,
                 {COL_ORPHANED}=0
             WHERE 
-                {COL_WEBHOOK_NAME} = :name;
+                {COL_WEBHOOK_NAME} = :name
+            AND
+                {COL_WEBHOOK_TYPE} = 'alert';
         "
     );
 

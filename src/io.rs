@@ -462,7 +462,7 @@ fn parser_status_config(
     ))?;
 
     let status = webhook::StatusDescriptor::new(
-        conf_json["webhook"].to_string(),
+        name.to_string(),
         conf_json["url"].to_string(),
         path.to_string(),
         period,

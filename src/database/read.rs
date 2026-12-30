@@ -19,7 +19,7 @@ pub fn webhook_by_name(session: &Session, name: &str, webhook_type: &str) -> Opt
     let state = statement.next();
 
     match state {
-        Ok(sqlite::State::Row) => statement.read::<String, usize>(0).map_or(None, |s| {
+        Ok(_) => statement.read::<String, usize>(0).map_or(None, |s| {
             Some(s.parse::<usize>().expect("id are schema-assigned integers"))
         }),
         Err(e) => {
