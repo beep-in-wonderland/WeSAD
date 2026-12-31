@@ -236,8 +236,8 @@ pub fn alert_descriptor(session: &Session, webhook: &str) -> Option<webhook::Ale
         FROM
             {TAB_WEBHOOKS}
         WHERE
-            {COL_WEBHOOK_TYPE} = 'webhook'
-            AND {COL_WEBHOOK_NAME} = :name
+            {COL_WEBHOOK_TYPE} = 'alert'
+            AND {COL_WEBHOOK_NAME} = :webhook
         ORDER BY
             {COL_LAST}
         ASC;
