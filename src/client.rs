@@ -103,7 +103,6 @@ impl Client {
     }
 
     fn post_tags_to_wesad(&self, webhook: &str, payload: String) {
-        println!("{}", payload);
         let mut url = self.endpoint.clone();
         url.insert_str(0, "http://");
         url.push_str("/tags/");
