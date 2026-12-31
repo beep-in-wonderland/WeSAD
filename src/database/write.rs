@@ -150,10 +150,9 @@ pub(crate) fn update_webhook_msg_id(
             SET  
                 {COL_MESSAGE_ID} = :value
             WHERE 
-                {COL_WEBHOOK_NAME}=:name
+                {COL_WEBHOOK_NAME}=:webhook
             AND
                 {COL_WEBHOOK_TYPE} = 'status'
-                {COL_WEBHOOK_NAME} = :webhook 
         "
     );
 
@@ -200,10 +199,9 @@ pub(crate) fn update_webhook_last(
             SET  
                 {COL_LAST} = :last
             WHERE 
-                {COL_WEBHOOK_NAME}=:name
+                {COL_WEBHOOK_NAME}=:webhook
             AND                
                 {COL_WEBHOOK_TYPE} = 'status'
-                {COL_WEBHOOK_NAME}=:webhook 
         "
     );
 
